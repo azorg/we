@@ -1,0 +1,233 @@
+{
+  "schema": 1,
+  "track": "RS-0070 Linux full-root incremental replay",
+  "status": "matched",
+  "published_revision": "4d54ffdfd040dafbda034cd1e8a9a5d32974a78a",
+  "snapshot": {
+    "id": "A4",
+    "path": "dist/rs-0070/rs0070-cont-linux/a4-cold-timeout",
+    "vcs_base_revision": "015d6e84ec8d3e98dc696b354c6271129208f260",
+    "vcs_modified": true,
+    "tracked_go_diff_sha256": "66a476b74ff4c67141329698130addaa18b125f5fe06d7addc146e41072ae70c",
+    "binary_sha256": "5b8fcaa872f454478487900fafba3832d0f4a00563b3a173ceee72413c2d98c7",
+    "provider_sha256": {
+      "extensions/index-c-family/doc.lua": "fc5ea317e213d899df2792383375fc6170e02760c40799ccaf67d44d3a0c1c72",
+      "extensions/index-c-family/main.lua": "5950c82f0fad01f94ee7e5f25e4d8da3cc73aaf85abcbcf026a8b37197a4d868",
+      "extensions/index-c-family/manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+      "extensions/index-c-family/store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492",
+      "extensions/index-rust/doc.lua": "b6eb6d212c6d0c594e4a4dd39574cb058708484c908a6f58ddfeca97ce4354b5",
+      "extensions/index-rust/main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+      "extensions/index-rust/manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+      "extensions/index-rust/store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "original_databases": {
+      "c-family": {
+        "bytes": 1971335168,
+        "sha256": "b696c6882a452f484102b7480d26807171ac1054e8e3f1742186ee6fadade45c"
+      },
+      "rust": {
+        "bytes": 1933312,
+        "sha256": "27d49e4d86dfde6c86b9a51fa082d3816f533b905becad4cc619399c4ba437e4"
+      }
+    },
+    "note": "Successful fixed A4 from QA-0147; verified with its pinned inputs, not a binary/provider set built from the published commit."
+  },
+  "linux": "7.3.11",
+  "filesystem": "ext4",
+  "quota_mib": 3072,
+  "started_utc": "2027-01-01T17:09:31.027669+00:00",
+  "repetitions": 1,
+  "timing_note": "Descriptive CLI wall time only; no OS cache flush. A5 cold build launched during this replay; host load was not controlled.",
+  "run_dir": "dist/rs-0070/update-run-a4",
+  "command": [
+    "python3",
+    "-B",
+    "bench/index-navigation/rs0070/linux/full-update.py",
+    "--confirmed-idle",
+    "dist/rs-0070/rs0070-cont-linux/a4-cold-timeout",
+    "dist/rs-0070/update-run-a4"
+  ],
+  "harness_sha256": "9d33b9d2d31eb5f0cdf57887cda23faa884954bd179fe640ddd05f5e6e145193",
+  "cli_templates": [
+    [
+      "dist/rs-0070/update-run-a4/we",
+      "idx",
+      "check",
+      "--json",
+      "--root",
+      "dist/rs-0070/update-run-a4/tree"
+    ],
+    [
+      "dist/rs-0070/update-run-a4/we",
+      "idx",
+      "build",
+      "--json",
+      "--root",
+      "dist/rs-0070/update-run-a4/tree"
+    ]
+  ],
+  "count_columns": [
+    "files",
+    "records"
+  ],
+  "baseline_check": {
+    "rc": 0,
+    "wall_s": 8.135166,
+    "state": "fresh"
+  },
+  "phases": {
+    "seed": {
+      "before": {
+        "rc": 1,
+        "wall_s": 7.54075,
+        "state": "stale"
+      },
+      "build": {
+        "rc": 0,
+        "wall_s": 10.49853
+      },
+      "after": {
+        "rc": 0,
+        "wall_s": 6.537384,
+        "state": "fresh"
+      },
+      "counts_after": {
+        "c-family": [
+          64492,
+          7335669
+        ],
+        "rust": [
+          499,
+          12544
+        ]
+      }
+    },
+    "same-stat": {
+      "before": {
+        "rc": 1,
+        "wall_s": 6.098237,
+        "state": "stale"
+      },
+      "build": {
+        "rc": 0,
+        "wall_s": 7.639518
+      },
+      "after": {
+        "rc": 0,
+        "wall_s": 6.531382,
+        "state": "fresh"
+      },
+      "counts_after": {
+        "c-family": [
+          64492,
+          7335669
+        ],
+        "rust": [
+          499,
+          12544
+        ]
+      }
+    },
+    "add-rename-delete": {
+      "before": {
+        "rc": 1,
+        "wall_s": 6.225372,
+        "state": "stale"
+      },
+      "build": {
+        "rc": 0,
+        "wall_s": 6.986452
+      },
+      "after": {
+        "rc": 0,
+        "wall_s": 6.077453,
+        "state": "fresh"
+      },
+      "counts_after": {
+        "c-family": [
+          64492,
+          7335669
+        ],
+        "rust": [
+          499,
+          12544
+        ]
+      }
+    },
+    "reset": {
+      "before": {
+        "rc": 1,
+        "wall_s": 4.937208,
+        "state": "stale"
+      },
+      "build": {
+        "rc": 0,
+        "wall_s": 6.892096
+      },
+      "after": {
+        "rc": 0,
+        "wall_s": 6.534331,
+        "state": "fresh"
+      },
+      "counts_after": {
+        "c-family": [
+          64489,
+          7335666
+        ],
+        "rust": [
+          496,
+          12541
+        ]
+      }
+    }
+  },
+  "same_stat_edits": {
+    "rs0070_update_fixtures/edit.c": {
+      "size_bytes": 44,
+      "mtime_ns": 1798823447205023950,
+      "digest_changed": true
+    },
+    "rs0070_update_fixtures/edit.rs": {
+      "size_bytes": 42,
+      "mtime_ns": 1798823447205023950,
+      "digest_changed": true
+    },
+    "samples/rust/rust_minimal.rs": {
+      "size_bytes": 1421,
+      "mtime_ns": 1798019148000000000,
+      "digest_changed": true
+    }
+  },
+  "canonical_baseline_and_reset": {
+    "c-family": {
+      "files": {
+        "count": 64489,
+        "sha256": "4180c2144b558f1102acbc3fa943f80dc64498cdd9dd1a0e4653e8fa26e4b78a"
+      },
+      "records": {
+        "count": 7335666,
+        "sha256": "533b03f9b94d0a1fb6eaafebe1b879e529bdd598e1f09ee4922bb50556765790"
+      }
+    },
+    "rust": {
+      "files": {
+        "count": 496,
+        "sha256": "e264b73f682dfd12b955d7005c397f2a44f288a5e0a2d84cea873be30fb28d92"
+      },
+      "records": {
+        "count": 12541,
+        "sha256": "5cf945e40b566f7b394dac30d67de9889c665f2c879dedfcc338ef13ea37a24e"
+      }
+    }
+  },
+  "original_databases_unchanged": true,
+  "original_real_file_unchanged": true,
+  "scope_note": "Full ordered relative-path file and record multisets match after reset, excluding row IDs and publication metadata; edited states were verified on selected rows, not by a separate cold analyzer run.",
+  "raw_artifact_sha256": {
+    "result.json": "c6794a6ef92b8f7a2e2b42d37d58040e3961f7520ae8ad8affafe961bb6650f1",
+    "steps.json": "adbc6b8468e9355aa5662a6e99dd28c043ba2ddb65b31662b51c943ae7b6275f",
+    "baseline-canonical.json": "54adffbebebcc851f12487ccaa724aa8d32854cdba81006c5b222f351386fede",
+    "reset-canonical.json": "54adffbebebcc851f12487ccaa724aa8d32854cdba81006c5b222f351386fede",
+    "same-stat.json": "c1736ee39be5d71f792ab13e096a9a586f2870f701b6869a3ef190cd5eb66946"
+  }
+}

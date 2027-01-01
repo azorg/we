@@ -1,0 +1,1256 @@
+{
+  "study": "RS-0070",
+  "revision": "4d54ffdfd040dafbda034cd1e8a9a5d32974a78a",
+  "build_command": "env CGO_ENABLED=0 GOPROXY=off GOSUMDB=off GOTOOLCHAIN=local go build -trimpath -o $PROBE/we ./cmd/we",
+  "binary_sha256": "8ba8ea1a4276fe37482b900d86806d457538471fdd1930274646dd7d5e070fbc",
+  "provenance": "HEAD and local origin/develop matched; product input diff and untracked check empty; vcs.modified=true (coordination worktree).",
+  "setup": {
+    "cwd": "$PROBE/workspace",
+    "cli_environment": "replacement, not inherited",
+    "providers": [
+      "unchanged extensions/index-go",
+      "unchanged extensions/index-lua"
+    ],
+    "fixture": {
+      "anchor.go": "package fixture\n\nfunc ConfigProbe() {}\n",
+      "anchor.lua": "function ConfigProbe()\nend\n",
+      "large.go": {
+        "recipe": "package fixture\\n\\n followed by 6000 lines, each func QuotaProbe plus 5-digit zero-padded index (0-5999), underscore, 180 z, () {} and newline",
+        "bytes": 1242017,
+        "sha256": "464a8da8ad02e70b57c38098e3780a88b4341bd6bc0a5eb6db858a50625cfedc"
+      }
+    },
+    "timeout_seconds": 25
+  },
+  "profiles": {
+    "base": {
+      "config_yaml": "index:\n  quota-mb: 64\n",
+      "env": {
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C.UTF-8",
+        "HOME": "$PROBE/base/home",
+        "XDG_CONFIG_HOME": "$PROBE/base/home/config",
+        "XDG_CACHE_HOME": "$PROBE/base/home/cache",
+        "XDG_DATA_HOME": "$PROBE/base/home/data",
+        "WE_AGENT_DIR": "$PROBE/base/agent",
+        "WE_MANAGED_POLICY": "$PROBE/base/agent/managed.yaml",
+        "WEIDX_STORE_DIR": "$PROBE/base/store",
+        "WE_OFFLINE": "1"
+      }
+    },
+    "priority": {
+      "config_yaml": "index:\n  priority: [lua, go]\n",
+      "env": {
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C.UTF-8",
+        "HOME": "$PROBE/priority/home",
+        "XDG_CONFIG_HOME": "$PROBE/priority/home/config",
+        "XDG_CACHE_HOME": "$PROBE/priority/home/cache",
+        "XDG_DATA_HOME": "$PROBE/priority/home/data",
+        "WE_AGENT_DIR": "$PROBE/priority/agent",
+        "WE_MANAGED_POLICY": "$PROBE/priority/agent/managed.yaml",
+        "WEIDX_STORE_DIR": "$PROBE/priority/store",
+        "WE_OFFLINE": "1"
+      }
+    },
+    "disabled": {
+      "config_yaml": "index:\n  disabled: [lua]\n",
+      "env": {
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C.UTF-8",
+        "HOME": "$PROBE/disabled/home",
+        "XDG_CONFIG_HOME": "$PROBE/disabled/home/config",
+        "XDG_CACHE_HOME": "$PROBE/disabled/home/cache",
+        "XDG_DATA_HOME": "$PROBE/disabled/home/data",
+        "WE_AGENT_DIR": "$PROBE/disabled/agent",
+        "WE_MANAGED_POLICY": "$PROBE/disabled/agent/managed.yaml",
+        "WEIDX_STORE_DIR": "$PROBE/disabled/store",
+        "WE_OFFLINE": "1"
+      }
+    },
+    "all-disabled": {
+      "config_yaml": "index:\n  disabled: [go, lua]\n",
+      "env": {
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C.UTF-8",
+        "HOME": "$PROBE/all-disabled/home",
+        "XDG_CONFIG_HOME": "$PROBE/all-disabled/home/config",
+        "XDG_CACHE_HOME": "$PROBE/all-disabled/home/cache",
+        "XDG_DATA_HOME": "$PROBE/all-disabled/home/data",
+        "WE_AGENT_DIR": "$PROBE/all-disabled/agent",
+        "WE_MANAGED_POLICY": "$PROBE/all-disabled/agent/managed.yaml",
+        "WEIDX_STORE_DIR": "$PROBE/all-disabled/store",
+        "WE_OFFLINE": "1"
+      }
+    },
+    "quota": {
+      "config_yaml": "index:\n  quota-mb: 1\n",
+      "env": {
+        "PATH": "/usr/bin:/bin",
+        "LANG": "C.UTF-8",
+        "HOME": "$PROBE/quota/home",
+        "XDG_CONFIG_HOME": "$PROBE/quota/home/config",
+        "XDG_CACHE_HOME": "$PROBE/quota/home/cache",
+        "XDG_DATA_HOME": "$PROBE/quota/home/data",
+        "WE_AGENT_DIR": "$PROBE/quota/agent",
+        "WE_MANAGED_POLICY": "$PROBE/quota/agent/managed.yaml",
+        "WEIDX_STORE_DIR": "$PROBE/quota/store",
+        "WE_OFFLINE": "1"
+      }
+    }
+  },
+  "commands": [
+    {
+      "label": "base.build",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "build",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "root": "$PROBE/workspace",
+        "action": "build",
+        "files": 2,
+        "records": 2,
+        "db-bytes": 73728,
+        "contract-version": 1,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "files": 1,
+            "records": 1,
+            "db-bytes": 36864
+          },
+          {
+            "id": "lua",
+            "status": "complete",
+            "files": 1,
+            "records": 1,
+            "db-bytes": 36864
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 23.1
+    },
+    {
+      "label": "base.search",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "search",
+        "ConfigProbe",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "status": "complete",
+        "records": [
+          {
+            "path": "anchor.go",
+            "start": 3,
+            "end": 3,
+            "line": 3,
+            "kind": "func",
+            "name": "ConfigProbe",
+            "language": "go",
+            "provider": "go",
+            "status": "complete"
+          },
+          {
+            "path": "anchor.lua",
+            "start": 1,
+            "end": 2,
+            "line": 1,
+            "kind": "func",
+            "name": "ConfigProbe",
+            "language": "lua",
+            "provider": "lua",
+            "status": "complete"
+          }
+        ],
+        "truncated": false
+      },
+      "stderr": null,
+      "wall_ms": 22.2
+    },
+    {
+      "label": "base.export",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "export",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "schema-version": 1,
+        "root": "$PROBE/workspace",
+        "partial": false,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "records": 1,
+            "items": [
+              {
+                "path": "anchor.go",
+                "start": 3,
+                "end": 3,
+                "line": 3,
+                "kind": "func",
+                "name": "ConfigProbe",
+                "language": "go",
+                "provider": "go",
+                "status": "complete"
+              }
+            ]
+          },
+          {
+            "id": "lua",
+            "status": "complete",
+            "records": 1,
+            "items": [
+              {
+                "path": "anchor.lua",
+                "start": 1,
+                "end": 2,
+                "line": 1,
+                "kind": "func",
+                "name": "ConfigProbe",
+                "language": "lua",
+                "provider": "lua",
+                "status": "complete"
+              }
+            ]
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 19.8
+    },
+    {
+      "label": "priority.build",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "build",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "priority",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "root": "$PROBE/workspace",
+        "action": "build",
+        "files": 2,
+        "records": 2,
+        "db-bytes": 73728,
+        "contract-version": 1,
+        "providers": [
+          {
+            "id": "lua",
+            "status": "complete",
+            "files": 1,
+            "records": 1,
+            "db-bytes": 36864
+          },
+          {
+            "id": "go",
+            "status": "complete",
+            "files": 1,
+            "records": 1,
+            "db-bytes": 36864
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 22.1
+    },
+    {
+      "label": "priority.search",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "search",
+        "ConfigProbe",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "priority",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "status": "complete",
+        "records": [
+          {
+            "path": "anchor.go",
+            "start": 3,
+            "end": 3,
+            "line": 3,
+            "kind": "func",
+            "name": "ConfigProbe",
+            "language": "go",
+            "provider": "go",
+            "status": "complete"
+          },
+          {
+            "path": "anchor.lua",
+            "start": 1,
+            "end": 2,
+            "line": 1,
+            "kind": "func",
+            "name": "ConfigProbe",
+            "language": "lua",
+            "provider": "lua",
+            "status": "complete"
+          }
+        ],
+        "truncated": false
+      },
+      "stderr": null,
+      "wall_ms": 21.4
+    },
+    {
+      "label": "priority.export",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "export",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "priority",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "schema-version": 1,
+        "root": "$PROBE/workspace",
+        "partial": false,
+        "providers": [
+          {
+            "id": "lua",
+            "status": "complete",
+            "records": 1,
+            "items": [
+              {
+                "path": "anchor.lua",
+                "start": 1,
+                "end": 2,
+                "line": 1,
+                "kind": "func",
+                "name": "ConfigProbe",
+                "language": "lua",
+                "provider": "lua",
+                "status": "complete"
+              }
+            ]
+          },
+          {
+            "id": "go",
+            "status": "complete",
+            "records": 1,
+            "items": [
+              {
+                "path": "anchor.go",
+                "start": 3,
+                "end": 3,
+                "line": 3,
+                "kind": "func",
+                "name": "ConfigProbe",
+                "language": "go",
+                "provider": "go",
+                "status": "complete"
+              }
+            ]
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 22.1
+    },
+    {
+      "label": "disabled.build",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "build",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "disabled",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "root": "$PROBE/workspace",
+        "action": "build",
+        "files": 1,
+        "records": 1,
+        "db-bytes": 36864,
+        "contract-version": 1,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "files": 1,
+            "records": 1,
+            "db-bytes": 36864
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 22.4
+    },
+    {
+      "label": "disabled.search",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "search",
+        "ConfigProbe",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "disabled",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "status": "complete",
+        "records": [
+          {
+            "path": "anchor.go",
+            "start": 3,
+            "end": 3,
+            "line": 3,
+            "kind": "func",
+            "name": "ConfigProbe",
+            "language": "go",
+            "provider": "go",
+            "status": "complete"
+          }
+        ],
+        "truncated": false
+      },
+      "stderr": null,
+      "wall_ms": 19.4
+    },
+    {
+      "label": "disabled.export",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "export",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "disabled",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "schema-version": 1,
+        "root": "$PROBE/workspace",
+        "partial": false,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "records": 1,
+            "items": [
+              {
+                "path": "anchor.go",
+                "start": 3,
+                "end": 3,
+                "line": 3,
+                "kind": "func",
+                "name": "ConfigProbe",
+                "language": "go",
+                "provider": "go",
+                "status": "complete"
+              }
+            ]
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 18.9
+    },
+    {
+      "label": "base.filtered_export",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "export",
+        "--provider",
+        "lua",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "schema-version": 1,
+        "root": "$PROBE/workspace",
+        "partial": false,
+        "providers": [
+          {
+            "id": "lua",
+            "status": "complete",
+            "records": 1,
+            "items": [
+              {
+                "path": "anchor.lua",
+                "start": 1,
+                "end": 2,
+                "line": 1,
+                "kind": "func",
+                "name": "ConfigProbe",
+                "language": "lua",
+                "provider": "lua",
+                "status": "complete"
+              }
+            ]
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 27.0
+    },
+    {
+      "label": "base.filtered_symbol",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "sym",
+        "ConfigProbe",
+        "--provider",
+        "go",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": "Invalid numeric literal at line 1, column 10 (while parsing 'anchor.go:3-3\n')",
+      "stderr": null,
+      "wall_ms": 39.3
+    },
+    {
+      "label": "base.lua_symbol",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "sym",
+        "ConfigProbe",
+        "--provider",
+        "lua",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": "Invalid numeric literal at line 1, column 11 (while parsing 'anchor.lua:1-2\n')",
+      "stderr": null,
+      "wall_ms": 22.7
+    },
+    {
+      "label": "base.mcp",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "mcp",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "{\"jsonrpc\": \"2.0\", \"method\": \"initialize\", \"id\": 1, \"params\": {\"protocolVersion\": \"2025-03-26\"}}\n{\"jsonrpc\": \"2.0\", \"method\": \"notifications/initialized\"}\n{\"jsonrpc\": \"2.0\", \"method\": \"tools/list\", \"id\": 2}\n{\"jsonrpc\": \"2.0\", \"method\": \"tools/call\", \"id\": 3, \"params\": {\"name\": \"symbol\", \"arguments\": {\"name\": \"ConfigProbe\", \"provider\": \"go\"}}}\n{\"jsonrpc\": \"2.0\", \"method\": \"tools/call\", \"id\": 4, \"params\": {\"name\": \"symbol\", \"arguments\": {\"name\": \"ConfigProbe\", \"provider\": \"lua\"}}}\n",
+      "rc": 0,
+      "stdout": "Unexpected extra JSON values (while parsing '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"tools\":{\"listChanged\":false}},\"instructions\":\"Workspace index of we. Tools: search, symbol, refs, file, map, docs, stats. Results use compact path:start-end ranges.\",\"protocolVersion\":\"2025-03-26\",\"serverInfo\":{\"name\":\"we-idx\",\"version\":\"0.0.0\"}}}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"search\",\"description\":\"Search declarations and documents by case-insensitive substring; returns path:start-end lines with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"path\":{\"description\":\"Restrict the call to providers owning this file extension.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"},\"query\":{\"description\":\"Text to search for.\",\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}},{\"name\":\"symbol\",\"description\":\"Find declarations of a symbol (exact name, else substring); returns path:start-end lines with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"name\":{\"description\":\"Symbol name.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"name\":\"refs\",\"description\":\"Find all mentions of a name in indexed sources and documents; returns path:line lines.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"name\":{\"description\":\"Name to find mentions of.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"name\":\"file\",\"description\":\"List declarations, sections and the document entry of files matching a path substring, with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"path\":{\"description\":\"Path substring.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"path\"],\"type\":\"object\"}},{\"name\":\"map\",\"description\":\"List packages with files, tests and line counts; optional filter substring.\",\"inputSchema\":{\"properties\":{\"filter\":{\"description\":\"Optional package path substring.\",\"type\":\"string\"},\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"type\":\"object\"}},{\"name\":\"docs\",\"description\":\"List indexed documents (path, lines, title); optional filter substring.\",\"inputSchema\":{\"properties\":{\"filter\":{\"description\":\"Optional path or title substring.\",\"type\":\"string\"},\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"path\":{\"description\":\"Restrict the call to providers owning this file extension.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"type\":\"object\"}},{\"name\":\"stats\",\"description\":\"Show per-provider index status, freshness state and counters without rebuilding.\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}\n{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"content\":[{\"text\":\"anchor.go:3-3\",\"type\":\"text\"}],\"isError\":false}}\n{\"jsonrpc\":\"2.0\",\"id\":4,\"result\":{\"content\":[{\"text\":\"anchor.lua:1-2\",\"type\":\"text\"}],\"isError\":false}}\n')",
+      "stderr": null,
+      "wall_ms": 26.2
+    },
+    {
+      "label": "disabled.explicit",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "sym",
+        "ConfigProbe",
+        "--provider",
+        "lua",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "disabled",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 1,
+      "stdout": null,
+      "stderr": "we idx sym: no index provider available: idx sym: lua: provider-disabled: provider is disabled",
+      "wall_ms": 27.7
+    },
+    {
+      "label": "base.unknown",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "sym",
+        "ConfigProbe",
+        "--provider",
+        "unknown",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 1,
+      "stdout": null,
+      "stderr": "we idx sym: no index provider available: idx sym: unknown: unknown-provider: provider is not registered",
+      "wall_ms": 22.2
+    },
+    {
+      "label": "all-disabled.search",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "search",
+        "ConfigProbe",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "all-disabled",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 1,
+      "stdout": null,
+      "stderr": "we idx: no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)",
+      "wall_ms": 20.3
+    },
+    {
+      "label": "all-disabled.export",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "export",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "all-disabled",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 1,
+      "stdout": null,
+      "stderr": "we idx: no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)",
+      "wall_ms": 18.9
+    },
+    {
+      "label": "disabled.mcp",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "mcp",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "disabled",
+      "env_overrides": {},
+      "stdin": "{\"jsonrpc\": \"2.0\", \"method\": \"initialize\", \"id\": 1, \"params\": {\"protocolVersion\": \"2025-03-26\"}}\n{\"jsonrpc\": \"2.0\", \"method\": \"notifications/initialized\"}\n{\"jsonrpc\": \"2.0\", \"method\": \"tools/list\", \"id\": 2}\n{\"jsonrpc\": \"2.0\", \"method\": \"tools/call\", \"id\": 3, \"params\": {\"name\": \"symbol\", \"arguments\": {\"name\": \"ConfigProbe\", \"provider\": \"lua\"}}}\n",
+      "rc": 0,
+      "stdout": "Unexpected extra JSON values (while parsing '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"tools\":{\"listChanged\":false}},\"instructions\":\"Workspace index of we. Tools: search, symbol, refs, file, map, docs, stats. Results use compact path:start-end ranges.\",\"protocolVersion\":\"2025-03-26\",\"serverInfo\":{\"name\":\"we-idx\",\"version\":\"0.0.0\"}}}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"search\",\"description\":\"Search declarations and documents by case-insensitive substring; returns path:start-end lines with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"path\":{\"description\":\"Restrict the call to providers owning this file extension.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"},\"query\":{\"description\":\"Text to search for.\",\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}},{\"name\":\"symbol\",\"description\":\"Find declarations of a symbol (exact name, else substring); returns path:start-end lines with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"name\":{\"description\":\"Symbol name.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"name\":\"refs\",\"description\":\"Find all mentions of a name in indexed sources and documents; returns path:line lines.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"name\":{\"description\":\"Name to find mentions of.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"name\":\"file\",\"description\":\"List declarations, sections and the document entry of files matching a path substring, with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"path\":{\"description\":\"Path substring.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"path\"],\"type\":\"object\"}},{\"name\":\"map\",\"description\":\"List packages with files, tests and line counts; optional filter substring.\",\"inputSchema\":{\"properties\":{\"filter\":{\"description\":\"Optional package path substring.\",\"type\":\"string\"},\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"type\":\"object\"}},{\"name\":\"docs\",\"description\":\"List indexed documents (path, lines, title); optional filter substring.\",\"inputSchema\":{\"properties\":{\"filter\":{\"description\":\"Optional path or title substring.\",\"type\":\"string\"},\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"path\":{\"description\":\"Restrict the call to providers owning this file extension.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"type\":\"object\"}},{\"name\":\"stats\",\"description\":\"Show per-provider index status, freshness state and counters without rebuilding.\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}\n{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"content\":[{\"text\":\"no index provider available: idx sym: lua: provider-disabled: provider is disabled\",\"type\":\"text\"}],\"isError\":true}}\n')",
+      "stderr": null,
+      "wall_ms": 19.6
+    },
+    {
+      "label": "all-disabled.mcp",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "mcp",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "all-disabled",
+      "env_overrides": {},
+      "stdin": "{\"jsonrpc\": \"2.0\", \"method\": \"initialize\", \"id\": 1, \"params\": {\"protocolVersion\": \"2025-03-26\"}}\n{\"jsonrpc\": \"2.0\", \"method\": \"notifications/initialized\"}\n{\"jsonrpc\": \"2.0\", \"method\": \"tools/list\", \"id\": 2}\n{\"jsonrpc\": \"2.0\", \"method\": \"tools/call\", \"id\": 3, \"params\": {\"name\": \"symbol\", \"arguments\": {\"name\": \"ConfigProbe\", \"provider\": \"lua\"}}}\n",
+      "rc": 0,
+      "stdout": "Unexpected extra JSON values (while parsing '{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"capabilities\":{\"tools\":{\"listChanged\":false}},\"instructions\":\"Workspace index of we. Tools: search, symbol, refs, file, map, docs, stats. Results use compact path:start-end ranges.\",\"protocolVersion\":\"2025-03-26\",\"serverInfo\":{\"name\":\"we-idx\",\"version\":\"0.0.0\"}}}\n{\"jsonrpc\":\"2.0\",\"id\":2,\"result\":{\"tools\":[{\"name\":\"search\",\"description\":\"Search declarations and documents by case-insensitive substring; returns path:start-end lines with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"path\":{\"description\":\"Restrict the call to providers owning this file extension.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"},\"query\":{\"description\":\"Text to search for.\",\"type\":\"string\"}},\"required\":[\"query\"],\"type\":\"object\"}},{\"name\":\"symbol\",\"description\":\"Find declarations of a symbol (exact name, else substring); returns path:start-end lines with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"name\":{\"description\":\"Symbol name.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"name\":\"refs\",\"description\":\"Find all mentions of a name in indexed sources and documents; returns path:line lines.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"name\":{\"description\":\"Name to find mentions of.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}},{\"name\":\"file\",\"description\":\"List declarations, sections and the document entry of files matching a path substring, with an owner when available.\",\"inputSchema\":{\"properties\":{\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"limit\":{\"description\":\"Maximum number of hits (default 200, max 500).\",\"type\":\"integer\"},\"path\":{\"description\":\"Path substring.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"required\":[\"path\"],\"type\":\"object\"}},{\"name\":\"map\",\"description\":\"List packages with files, tests and line counts; optional filter substring.\",\"inputSchema\":{\"properties\":{\"filter\":{\"description\":\"Optional package path substring.\",\"type\":\"string\"},\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"type\":\"object\"}},{\"name\":\"docs\",\"description\":\"List indexed documents (path, lines, title); optional filter substring.\",\"inputSchema\":{\"properties\":{\"filter\":{\"description\":\"Optional path or title substring.\",\"type\":\"string\"},\"language\":{\"description\":\"Restrict the call to providers declaring this language.\",\"type\":\"string\"},\"path\":{\"description\":\"Restrict the call to providers owning this file extension.\",\"type\":\"string\"},\"provider\":{\"description\":\"Restrict the call to one provider id.\",\"type\":\"string\"}},\"type\":\"object\"}},{\"name\":\"stats\",\"description\":\"Show per-provider index status, freshness state and counters without rebuilding.\",\"inputSchema\":{\"properties\":{},\"type\":\"object\"}}]}}\n{\"jsonrpc\":\"2.0\",\"id\":3,\"result\":{\"content\":[{\"text\":\"no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)\",\"type\":\"text\"}],\"isError\":true}}\n')",
+      "stderr": null,
+      "wall_ms": 19.7
+    },
+    {
+      "label": "quota.seed",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "build",
+        "--provider",
+        "go",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "quota",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "root": "$PROBE/workspace",
+        "action": "build",
+        "files": 1,
+        "records": 1,
+        "db-bytes": 36864,
+        "contract-version": 1,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "files": 1,
+            "records": 1,
+            "db-bytes": 36864
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 23.4
+    },
+    {
+      "label": "quota.yaml_low.build",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "build",
+        "--provider",
+        "go",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "quota",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 1,
+      "stdout": null,
+      "stderr": "we idx build: idx build: incomplete result: go: store.lua:217: db.transaction: store.lua:261: db.exec: store quota exceeded: sqlite: step: database or disk is full",
+      "wall_ms": 893.2
+    },
+    {
+      "label": "quota.yaml_low.export",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "export",
+        "--provider",
+        "go",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "quota",
+      "env_overrides": {},
+      "stdin": "",
+      "rc": 1,
+      "stdout": null,
+      "stderr": "we idx export: idx export: incomplete result: go: store.lua:217: db.transaction: store.lua:261: db.exec: store quota exceeded: sqlite: step: database or disk is full",
+      "wall_ms": 908.9
+    },
+    {
+      "label": "quota.env_low.build",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "build",
+        "--provider",
+        "go",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "base",
+      "env_overrides": {
+        "WEIDX_QUOTA_MB": "1"
+      },
+      "stdin": "",
+      "rc": 1,
+      "stdout": null,
+      "stderr": "we idx build: idx build: incomplete result: go: store.lua:217: db.transaction: store.lua:261: db.exec: store quota exceeded: sqlite: step: database or disk is full",
+      "wall_ms": 893.7
+    },
+    {
+      "label": "quota.env_high.build",
+      "argv": [
+        "$PROBE/we",
+        "idx",
+        "build",
+        "--provider",
+        "go",
+        "--json",
+        "--root",
+        "$PROBE/workspace"
+      ],
+      "profile": "quota",
+      "env_overrides": {
+        "WEIDX_QUOTA_MB": "8"
+      },
+      "stdin": "",
+      "rc": 0,
+      "stdout": {
+        "root": "$PROBE/workspace",
+        "action": "build",
+        "files": 2,
+        "records": 6001,
+        "db-bytes": 3125248,
+        "contract-version": 1,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "files": 2,
+            "records": 6001,
+            "db-bytes": 3125248
+          }
+        ]
+      },
+      "stderr": null,
+      "wall_ms": 967.7
+    }
+  ],
+  "checks": [
+    {
+      "label": "base.build",
+      "passed": true,
+      "actual": [
+        "go",
+        "lua"
+      ]
+    },
+    {
+      "label": "base.search",
+      "passed": true,
+      "actual": {
+        "order": [],
+        "matches": [
+          [
+            "go",
+            "anchor.go"
+          ],
+          [
+            "lua",
+            "anchor.lua"
+          ]
+        ]
+      }
+    },
+    {
+      "label": "base.export",
+      "passed": true,
+      "actual": {
+        "order": [
+          "go",
+          "lua"
+        ],
+        "keys": [
+          "schema-version",
+          "root",
+          "partial",
+          "providers"
+        ],
+        "anchors": {
+          "go": [
+            [
+              "anchor.go",
+              "ConfigProbe"
+            ]
+          ],
+          "lua": [
+            [
+              "anchor.lua",
+              "ConfigProbe"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "label": "priority.build",
+      "passed": true,
+      "actual": [
+        "lua",
+        "go"
+      ]
+    },
+    {
+      "label": "priority.search",
+      "passed": true,
+      "actual": {
+        "order": [],
+        "matches": [
+          [
+            "go",
+            "anchor.go"
+          ],
+          [
+            "lua",
+            "anchor.lua"
+          ]
+        ]
+      }
+    },
+    {
+      "label": "priority.export",
+      "passed": true,
+      "actual": {
+        "order": [
+          "lua",
+          "go"
+        ],
+        "keys": [
+          "schema-version",
+          "root",
+          "partial",
+          "providers"
+        ],
+        "anchors": {
+          "lua": [
+            [
+              "anchor.lua",
+              "ConfigProbe"
+            ]
+          ],
+          "go": [
+            [
+              "anchor.go",
+              "ConfigProbe"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "label": "disabled.build",
+      "passed": true,
+      "actual": [
+        "go"
+      ]
+    },
+    {
+      "label": "disabled.search",
+      "passed": true,
+      "actual": {
+        "order": [],
+        "matches": [
+          [
+            "go",
+            "anchor.go"
+          ]
+        ]
+      }
+    },
+    {
+      "label": "disabled.export",
+      "passed": true,
+      "actual": {
+        "order": [
+          "go"
+        ],
+        "keys": [
+          "schema-version",
+          "root",
+          "partial",
+          "providers"
+        ],
+        "anchors": {
+          "go": [
+            [
+              "anchor.go",
+              "ConfigProbe"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "label": "base.filtered_export",
+      "passed": true,
+      "actual": {
+        "order": [
+          "lua"
+        ],
+        "keys": [
+          "schema-version",
+          "root",
+          "partial",
+          "providers"
+        ],
+        "anchors": {
+          "lua": [
+            [
+              "anchor.lua",
+              "ConfigProbe"
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "label": "base.filtered_symbol",
+      "passed": true,
+      "actual": "anchor.go:3-3\n"
+    },
+    {
+      "label": "base.lua_symbol",
+      "passed": true,
+      "actual": "anchor.lua:1-2\n"
+    },
+    {
+      "label": "base.mcp.protocol",
+      "passed": true,
+      "actual": [
+        1,
+        2,
+        3,
+        4
+      ]
+    },
+    {
+      "label": "base.mcp.go",
+      "passed": true,
+      "actual": {
+        "content": [
+          {
+            "text": "anchor.go:3-3",
+            "type": "text"
+          }
+        ],
+        "isError": false
+      }
+    },
+    {
+      "label": "base.mcp.lua",
+      "passed": true,
+      "actual": {
+        "content": [
+          {
+            "text": "anchor.lua:1-2",
+            "type": "text"
+          }
+        ],
+        "isError": false
+      }
+    },
+    {
+      "label": "disabled.explicit",
+      "passed": true,
+      "actual": "we idx sym: no index provider available: idx sym: lua: provider-disabled: provider is disabled\n"
+    },
+    {
+      "label": "base.unknown",
+      "passed": true,
+      "actual": "we idx sym: no index provider available: idx sym: unknown: unknown-provider: provider is not registered\n"
+    },
+    {
+      "label": "all-disabled.search",
+      "passed": true,
+      "actual": "we idx: no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)\n"
+    },
+    {
+      "label": "all-disabled.export",
+      "passed": true,
+      "actual": "we idx: no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)\n"
+    },
+    {
+      "label": "disabled.mcp.protocol",
+      "passed": true,
+      "actual": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "label": "disabled.mcp.error",
+      "passed": true,
+      "actual": {
+        "content": [
+          {
+            "text": "no index provider available: idx sym: lua: provider-disabled: provider is disabled",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    },
+    {
+      "label": "all-disabled.mcp.protocol",
+      "passed": true,
+      "actual": [
+        1,
+        2,
+        3
+      ]
+    },
+    {
+      "label": "all-disabled.mcp.error",
+      "passed": true,
+      "actual": {
+        "content": [
+          {
+            "text": "no index provider available (install and enable an index provider extension, for example index-go, index-c-family, index-rust, index-docs)",
+            "type": "text"
+          }
+        ],
+        "isError": true
+      }
+    },
+    {
+      "label": "all-disabled.no-store",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "label": "disabled.no-lua-db",
+      "passed": true,
+      "actual": null
+    },
+    {
+      "label": "quota.seed",
+      "passed": true,
+      "actual": {
+        "root": "$PROBE/workspace",
+        "action": "build",
+        "files": 1,
+        "records": 1,
+        "db-bytes": 36864,
+        "contract-version": 1,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "files": 1,
+            "records": 1,
+            "db-bytes": 36864
+          }
+        ]
+      }
+    },
+    {
+      "label": "quota.yaml_low.build",
+      "passed": true,
+      "actual": {
+        "baseline": {
+          "meta": "fb1ccfc084138fa2561cd9585060925ee691b2d6c1b1c6bfdb9b38b35c25aa86",
+          "files": "aa313a8353f7a9baf59335eb34940318678d211e5b4ebe375d807cd521bb09f1",
+          "records": "e39b79c84529eaf79e8c71d6e12f53d6445bdc4b87d993adec5beb2410356603"
+        },
+        "after": {
+          "meta": "fb1ccfc084138fa2561cd9585060925ee691b2d6c1b1c6bfdb9b38b35c25aa86",
+          "files": "aa313a8353f7a9baf59335eb34940318678d211e5b4ebe375d807cd521bb09f1",
+          "records": "e39b79c84529eaf79e8c71d6e12f53d6445bdc4b87d993adec5beb2410356603"
+        },
+        "error": "we idx build: idx build: incomplete result: go: store.lua:217: db.transaction: store.lua:261: db.exec: store quota exceeded: sqlite: step: database or disk is full\nstack traceback:\n\t[G]: in function 'exec'\n\tstore.lua:261: in function 'replace_records'\n\t<string>:1093: in function 'index_file'\n\t<string>:1120: in function <<string>:1114>\n\t[G]: in function 'transaction'\n\tstore.lua:217: in function <store.lua:216>\n\t(tailcall): ?\n\t<string>:1264: in main chunk\n\t[G]: ?\nstack traceback:\n\t[G]: in function 'transaction'\n\tstore.lua:217: in function <store.lua:216>\n\t(tailcall): ?\n\t<string>:1264: in main chunk\n\t[G]: ?\n"
+      }
+    },
+    {
+      "label": "quota.yaml_low.export",
+      "passed": true,
+      "actual": {
+        "baseline": {
+          "meta": "fb1ccfc084138fa2561cd9585060925ee691b2d6c1b1c6bfdb9b38b35c25aa86",
+          "files": "aa313a8353f7a9baf59335eb34940318678d211e5b4ebe375d807cd521bb09f1",
+          "records": "e39b79c84529eaf79e8c71d6e12f53d6445bdc4b87d993adec5beb2410356603"
+        },
+        "after": {
+          "meta": "fb1ccfc084138fa2561cd9585060925ee691b2d6c1b1c6bfdb9b38b35c25aa86",
+          "files": "aa313a8353f7a9baf59335eb34940318678d211e5b4ebe375d807cd521bb09f1",
+          "records": "e39b79c84529eaf79e8c71d6e12f53d6445bdc4b87d993adec5beb2410356603"
+        },
+        "error": "we idx export: idx export: incomplete result: go: store.lua:217: db.transaction: store.lua:261: db.exec: store quota exceeded: sqlite: step: database or disk is full\nstack traceback:\n\t[G]: in function 'exec'\n\tstore.lua:261: in function 'replace_records'\n\t<string>:1093: in function 'index_file'\n\t<string>:1120: in function <<string>:1114>\n\t[G]: in function 'transaction'\n\tstore.lua:217: in function <store.lua:216>\n\t(tailcall): ?\n\t<string>:1296: in main chunk\n\t[G]: ?\nstack traceback:\n\t[G]: in function 'transaction'\n\tstore.lua:217: in function <store.lua:216>\n\t(tailcall): ?\n\t<string>:1296: in main chunk\n\t[G]: ?\n"
+      }
+    },
+    {
+      "label": "quota.env_low.build",
+      "passed": true,
+      "actual": [
+        "we idx build: idx build: incomplete result: go: store.lua:217: db.transaction: store.lua:261: db.exec: store quota exceeded: sqlite: step: database or disk is full"
+      ]
+    },
+    {
+      "label": "quota.env_high.build",
+      "passed": true,
+      "actual": {
+        "root": "$PROBE/workspace",
+        "action": "build",
+        "files": 2,
+        "records": 6001,
+        "db-bytes": 3125248,
+        "contract-version": 1,
+        "providers": [
+          {
+            "id": "go",
+            "status": "complete",
+            "files": 2,
+            "records": 6001,
+            "db-bytes": 3125248
+          }
+        ]
+      }
+    }
+  ],
+  "agent": "rs0070-close/config",
+  "outcome": "PASS for scoped configuration probes only",
+  "trial_history": {
+    "prior_agent": "Stream timeout; completion not assumed and prior binary not used",
+    "first_local_run": "All CLI/MCP subprocesses completed; eight harness assertions misread the output schema (search has no providers array; export schema-version and build db-bytes are hyphenated). Corrected assertions and reran on fresh stores with the same binary; added reverse quota override case.",
+    "first_local_failed_assertions": [
+      "base.search",
+      "base.export",
+      "priority.search",
+      "priority.export",
+      "disabled.search",
+      "disabled.export",
+      "base.filtered_export",
+      "quota.env_high.build"
+    ]
+  },
+  "limits": [
+    "Two shipped providers (Go/Lua), synthetic workspace, no live model or external services",
+    "Priority verified on ordered provider summaries, not as a promise to reorder record locations",
+    "Quota verified through real Go provider, not cross-provider accounting or all boundary values"
+  ],
+  "elapsed_max_ms": 967.7
+}

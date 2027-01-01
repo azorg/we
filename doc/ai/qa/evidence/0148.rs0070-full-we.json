@@ -1,0 +1,126 @@
+{
+  "schema": 1,
+  "track": "RS-0070 full-we published Go/Lua replay",
+  "published_revision": "4d54ffdfd040dafbda034cd1e8a9a5d32974a78a",
+  "source_checkout": {
+    "kind": "clean detached worktree",
+    "clean": true,
+    "go_lua_tree_clean": true,
+    "tracked_diff_unchanged": true
+  },
+  "binary": {
+    "path": "bin/we",
+    "sha256": "1a6b084919858a73deca822e58004650e8a08ddcc7e3e368f3cf362a8a1410f1",
+    "vcs_revision": "4d54ffdfd040dafbda034cd1e8a9a5d32974a78a",
+    "vcs_modified": true,
+    "note": "Existing built binary copied byte-for-byte from the primary checkout. The embedded dirty flag is retained; the indexed checkout was clean."
+  },
+  "harness": {
+    "path": "bench/index-navigation/rs0070/full-we/run.py",
+    "sha256": "aa87150abd721ef05e1d2c6527e408ce2ca0c0bdd899379f8d74e8654651b7d5",
+    "outline_sha256": "9afe5f256f978b267f05abebf9bd519b4d1cfc2773938f99a0124fb14df95e9d",
+    "invocation": "Python 3 -B; execute the published run.py in memory with --repo set to the clean detached checkout and --out set to a distinct new directory for each run.",
+    "changes": [
+      "Both runs: set the in-memory REV pin to the published revision.",
+      "Second run only: set the expected Lua span to [279, 283] from the pinned source; assertion logic and count unchanged."
+    ]
+  },
+  "revision_pin_only": {
+    "source": "dist/rs-0070/full-we-published-4d54ffdf-checkout/dist/rs-0070/full-we/published-4d54ffdf-a6-repeat/summary.json",
+    "source_sha256": "849cf9a30c737fa9c3b5d7d22a0fcb0592945d9e4a0e675e188389bd8a612545",
+    "exit_code": 1,
+    "passed": 72,
+    "total": 77,
+    "failed": [
+      "sym-lua-1",
+      "sym-lua-2",
+      "sym-lua-3",
+      "sym-lua-4",
+      "sym-lua-5"
+    ],
+    "expected_span": [
+      225,
+      229
+    ],
+    "observed": [
+      "extensions/index-lua/store.lua",
+      279,
+      283,
+      "search_records",
+      "M"
+    ]
+  },
+  "revision_and_source_span": {
+    "source": "dist/rs-0070/full-we-published-4d54ffdf-checkout/dist/rs-0070/full-we/published-4d54ffdf-a6-source-span/summary.json",
+    "source_sha256": "05dfb31b1687b971680ab9d32505346ecb5bfc169948d45eca6860731721f73a",
+    "exit_code": 0,
+    "passed": 77,
+    "total": 77,
+    "checks_by_group": {
+      "qa-20-complete-searches": 1,
+      "check": 5,
+      "outline": 20,
+      "sym": 10,
+      "sym-outline": 10,
+      "sym-outline-member": 31
+    },
+    "expected_and_observed": [
+      "extensions/index-lua/store.lua",
+      279,
+      283,
+      "search_records",
+      "M"
+    ]
+  },
+  "profiles": {
+    "go-lua-docs": {
+      "providers": {
+        "go": {
+          "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+          "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+          "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+        },
+        "lua": {
+          "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+          "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+          "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+        },
+        "docs": {
+          "manifest.yaml": "c62e2ee622acc3b61a0a8235e269e5b3d135f734895337a3520b03865b4875fd",
+          "main.lua": "54beb476581471b3c4aeb6cadeb4f3812e5905893984a0085d088efd887159aa",
+          "store.lua": "ef4d672526aa8198ea83a5679f9f7c2da9da482daac8f8dfdd7a57764ad59010"
+        }
+      },
+      "persisted_bytes": 5681152
+    },
+    "go-lua-only": {
+      "providers": {
+        "go": {
+          "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+          "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+          "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+        },
+        "lua": {
+          "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+          "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+          "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+        }
+      },
+      "persisted_bytes": 2138112
+    }
+  },
+  "quota_mib": 3072,
+  "timing": {
+    "started_utc": "2027-01-01T18:01:43.225285+00:00",
+    "finished_utc": "2027-01-01T18:02:10.059845+00:00",
+    "wall_s": 26.835,
+    "cli_search_ms": {
+      "n": 20,
+      "min": 126.167,
+      "median": 135.978,
+      "p95": 140.182,
+      "max": 145.508
+    },
+    "note": "Descriptive only: individual CLI process wall times with concurrent full-Linux A6, no OS page-cache flush; not an idle baseline."
+  }
+}

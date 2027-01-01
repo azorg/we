@@ -1,0 +1,34 @@
+Independent targeted verification: BUG-0210, BUG-0211, BUG-0212
+Review: rs0070-close/review, 2027-01-01 (coordination report 17:10:23 UTC)
+Published snapshot: 4d54ffdfd040dafbda034cd1e8a9a5d32974a78a (origin/develop)
+Source: /tmp/rs0070-close-review-4d54ffdf.log
+Source SHA-256: 835e2de0cfb9247e55125c492cade49ddbd9e8dc944533d238652ad8fee4d978
+
+Sanitized extract: only top-level PASS lines and Go package summaries copied.
+RUN and subtest lines omitted; no session data or machine paths copied.
+Snapshot and reviewer attribution come from the coordination report, not the test log.
+
+--- PASS: TestExtIndexQuotaPreservesPublishedSnapshot (3.13s)
+--- PASS: TestExtIndexQuotaPublicationRecoversBuilding (0.01s)
+--- PASS: TestExtIndexQueryCapRedactionCollision (0.01s)
+--- PASS: TestExtIndexQueryCapSignalsTruncation (0.23s)
+--- PASS: TestExtIndexQueryMaxCap (0.10s)
+--- PASS: TestExtIndexQueryCapDedup (0.02s)
+--- PASS: TestExtIndexQueryCapMixed (0.02s)
+--- PASS: TestIdxCLIRefsPreservesLiteralWhitespace (0.06s)
+--- PASS: TestIdxToolRefsPreservesLiteralWhitespace (0.02s)
+ok  	github.com/azorg/we/internal/cmd	3.628s
+--- PASS: TestQuotaSQLiteFullExplicitCleanup (0.01s)
+ok  	github.com/azorg/we/internal/idxstore	0.013s
+--- PASS: TestRunRefsPreservesLiteralWhitespace (0.00s)
+--- PASS: TestMCPRefsPreservesLiteralWhitespace (0.00s)
+--- PASS: TestRunTruncationRedactionCollision (0.00s)
+--- PASS: TestRunTruncationExplicitProviderCut (0.00s)
+ok  	github.com/azorg/we/internal/idxsvc	0.012s
+--- PASS: TestIndexDBHandleUsesIndexTimeout (0.12s)
+ok  	github.com/azorg/we/pkg/ext	0.140s
+
+Result: 15/15 top-level targeted tests passed on the fixed snapshot.
+Scope: BUG-0210 4/4, BUG-0211 7/7, BUG-0212 4/4.
+Historical pre-fix failures are separate evidence; no independent pre-fix rerun
+or full closure gate is evidenced by this log.

@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "track": "RS-0070 Linux 7.3.11 full-root incremental replay",
+  "status": "matched",
+  "published_revision": "4d54ffdfd040dafbda034cd1e8a9a5d32974a78a",
+  "snapshot": "dist/rs-0070/rs0070-cont-linux/a5-cold-published",
+  "a5_result_sha256": "a3bdd40e155313de68a8a014e76972482dc041faf5faa22e0896af6ed4c4fb7a",
+  "binary": "dist/rs-0070/rs0070-cont-linux/a5-a6-sequential/we",
+  "binary_sha256": "2c6cbd04c165822f5bceff1d32d937945309fcfe9a4042f4699d3f666f95c1ee",
+  "provider_sha256": {
+    "extensions/index-c-family/doc.lua": "fc5ea317e213d899df2792383375fc6170e02760c40799ccaf67d44d3a0c1c72",
+    "extensions/index-c-family/main.lua": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9",
+    "extensions/index-c-family/manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+    "extensions/index-c-family/store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492",
+    "extensions/index-rust/doc.lua": "b6eb6d212c6d0c594e4a4dd39574cb058708484c908a6f58ddfeca97ce4354b5",
+    "extensions/index-rust/main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+    "extensions/index-rust/manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+    "extensions/index-rust/store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+  },
+  "provider_pins_verified_against_revision": 8,
+  "harness": "bench/index-navigation/rs0070/linux/full-update.py",
+  "harness_sha256": "9d33b9d2d31eb5f0cdf57887cda23faa884954bd179fe640ddd05f5e6e145193",
+  "invocation": "python3 -B wrapper invoked harness main() with --confirmed-idle <snapshot> <run_dir>; the sole in-memory substitution was source / 'we' -> Path(launch['command'][0]) in the binary pin, since A5 used a shared pinned binary. No harness file was changed.",
+  "run_dir": "dist/rs-0070/update-run-a5",
+  "filesystem": "ext4",
+  "quota_mib": 3072,
+  "timing": {
+    "started_utc": "2027-01-01T17:54:34.489284+00:00",
+    "finished_utc": "2027-01-01T17:57:39.159825+00:00",
+    "wall_s": 184.670,
+    "a6_build_started_utc": "2027-01-01T17:41:32.057147+00:00",
+    "a6_build_running_at_both_replay_endpoints": true,
+    "a6_overlap_s": 184.670,
+    "note": "Single run with no page-cache flush; timings describe overlap with A6, not idle performance."
+  },
+  "cli": {
+    "passed": 13,
+    "total": 13,
+    "fresh_baseline_check_s": 10.607,
+    "phase_states": ["stale", "complete", "fresh"],
+    "phase_exit_codes": [1, 0, 0],
+    "phase_wall_s": {
+      "seed": [4.686, 7.006, 5.837],
+      "same-stat": [5.679, 6.497, 5.840],
+      "add-rename-delete": [5.636, 6.488, 5.884],
+      "reset": [4.680, 6.538, 5.854]
+    }
+  },
+  "count_columns": ["files", "records"],
+  "counts": {
+    "baseline_and_reset": {"c-family": [64489, 7335666], "rust": [496, 12541], "total": [64985, 7348207]},
+    "after_each_edit_phase": {"c-family": [64492, 7335669], "rust": [499, 12544], "total": [64991, 7348213]}
+  },
+  "same_size_and_mtime_edits_verified": 3,
+  "original_a5_databases_unchanged": true,
+  "original_source_file_unchanged": true,
+  "scope": "All canonical file and record rows matched after reset, excluding row IDs and publication metadata. Intermediate edits were checked on targeted rows, not by a separate cold build.",
+  "raw_artifact_sha256": {
+    "result.json": "e547a91a380426bff934c72179da6c9e999462cc1505ad9969805c7b1ab0f0e4",
+    "steps.json": "3276d6fe4a9d0258467781db99dff430ef2ac73e130a6b094b99c3e0f3e3b726",
+    "baseline-canonical.json": "54adffbebebcc851f12487ccaa724aa8d32854cdba81006c5b222f351386fede",
+    "reset-canonical.json": "54adffbebebcc851f12487ccaa724aa8d32854cdba81006c5b222f351386fede",
+    "same-stat.json": "397bd066b8a06c879878d861d551b7daaa62a208fa9c10c61195848c8c1e926d",
+    "replay-timing.json": "b9c7ed1e9902bae2abe77c940bae69c815ece66025b9e753e25d315d3b32e5b7"
+  }
+}
