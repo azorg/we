@@ -551,6 +551,46 @@ def run_checks(tmux, bin_path, out_dir, pi_path):
 
     record("UI-111", ui111)
 
+    # UI-112: @ completion through a symlinked ~/ directory completes like /cd.
+    def ui112():
+        real = os.path.join(home, "tilde-real")
+        os.makedirs(os.path.join(real, "work", "linux"), exist_ok=True)
+        os.makedirs(os.path.join(real, "work", "nested"), exist_ok=True)
+        for rel in ("work/linux/README.md", "work/license.txt", "work/nested/light.txt"):
+            with open(os.path.join(real, rel), "w") as f:
+                f.write("x\n")
+        link = os.path.join(home, "tilde-work")
+        shutil.rmtree(link, ignore_errors=True)
+        if os.path.islink(link) or os.path.exists(link):
+            os.unlink(link)
+        try:
+            os.symlink(os.path.join(real, "work"), link)
+        except (OSError, NotImplementedError):
+            return "SKIP (symlinks unsupported)"
+        try:
+            start_we()
+            tmux.send("we", text="@~/tilde-work/li")
+            tmux.wait_until("we", lambda ls: any("@linux/" in l for l in ls),
+                            2, "@~/tilde-work/li menu")
+            tmux.send("we", key="Tab")
+            lines = tmux.wait_until("we", lambda ls: any(l.strip() == "@~/tilde-work/linux/" for l in ls),
+                                    2, "@ ~/ symlinked directory Tab")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-112 row wider than 80")
+            save_artifact("UI-112", "we")
+            clear_editor()
+            tmux.send("we", text="/cd ~/tilde-work/li")
+            tmux.send("we", key="Tab")
+            lines = tmux.wait_until("we", lambda ls: any(l.strip() == "/cd ~/tilde-work/linux/" for l in ls),
+                                    2, "/cd ~/ symlinked directory Tab")
+            check(all(visible_len(l) <= 80 for l in lines), "UI-112 row wider than 80")
+            return "~/ path through a symlink completes like /cd and ignores competing license.txt/nested matches"
+        finally:
+            shutil.rmtree(real, ignore_errors=True)
+            if os.path.islink(link):
+                os.unlink(link)
+
+    record("UI-112", ui112)
+
     def check_branch(text, first, second, count):
         def selected(lines, index, label):
             x, y = tmux.cursor("we")

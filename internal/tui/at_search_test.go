@@ -252,6 +252,59 @@ func TestAtCompletionTabDirectDirectoryParityWithCD(t *testing.T) {
 	}
 }
 
+func TestAtCompletionTildeSymlinkedRootParityWithCD(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	writeAtTestFile(t, filepath.Join(home, "real", "work", "linux", "README.md"), "r")
+	writeAtTestFile(t, filepath.Join(home, "real", "work", "license.txt"), "l")
+	writeAtTestFile(t, filepath.Join(home, "real", "work", "nested", "light.txt"), "n")
+	if err := os.Symlink(filepath.Join(home, "real", "work"), filepath.Join(home, "work")); err != nil {
+		t.Skipf("symlinks unsupported: %v", err)
+	}
+	ws := t.TempDir()
+	s := &session{opts: Options{WorkDir: ws}}
+	pressAt := func(input string) string {
+		t.Helper()
+		s.editBuffer = []rune(input)
+		s.cursor = len(s.editBuffer)
+		s.stopCompletionCycle()
+		s.handleKeyName(context.Background(), "tab", 0, nil)
+		return string(s.editBuffer)
+	}
+	// ~/work is a symlink to a directory; the walk must still list it so Tab
+	// completes the direct child directory against competing names.
+	if got := pressAt("@~/work/li"); got != "@~/work/linux/" {
+		t.Fatalf("Tab @~/work/li = %q, want @~/work/linux/", got)
+	}
+	if got := pressAt("@~/work/l"); got != "@~/work/linux/" {
+		t.Fatalf("Tab @~/work/l = %q, want @~/work/linux/", got)
+	}
+	// Absolute path through the same symlink behaves identically.
+	if got := pressAt("@" + filepath.ToSlash(filepath.Join(home, "work", "li"))); got != "@"+filepath.ToSlash(filepath.Join(home, "work", "linux"))+"/" {
+		t.Fatalf("Tab absolute symlinked path = %q", got)
+	}
+	items := atItems(t, s, "@~/work/li")
+	if len(items) == 0 || items[0].Value != "@~/work/linux/" {
+		t.Fatalf("menu @~/work/li = %v", atValues(items))
+	}
+	if got := strings.Join(atValues(items), ","); !strings.Contains(got, "@~/work/nested/light.txt") {
+		t.Fatalf("menu lost nested match under symlinked root: %v", atValues(items))
+	}
+	cd := &session{opts: Options{WorkDir: ws}}
+	for _, tc := range []struct{ prefix, want string }{
+		{"~/work/li", "~/work/linux/"},
+		{"~/work/l", "~/work/linux/"},
+	} {
+		cd.editBuffer = []rune("/cd " + tc.prefix)
+		cd.cursor = len(cd.editBuffer)
+		cd.stopCompletionCycle()
+		cd.handleKeyName(context.Background(), "tab", 0, nil)
+		if got := strings.TrimPrefix(string(cd.editBuffer), "/cd "); got != tc.want {
+			t.Fatalf("/cd %s = %q, want %q", tc.prefix, got, tc.want)
+		}
+	}
+}
+
 func TestAtCompletionTabPreservesRankedAlternatives(t *testing.T) {
 	ws := t.TempDir()
 	writeAtTestFile(t, filepath.Join(ws, "sub", "alpha"), "")

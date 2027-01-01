@@ -410,6 +410,15 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 		return nil, false
 	}
 	var rules []ignoreRule
+	// WalkDir reads the root itself with Lstat, so a root that is a symlink to
+	// a directory would be reported as a non-directory and never listed (the
+	// documented ~/ paths are commonly symlinked). Walk the resolved path and
+	// keep the caller's display prefix; the walk still does not follow
+	// symlinked subdirectories, matching the /cd completion.
+	walkRoot := root
+	if resolved, rerr := filepath.EvalSymlinks(root); rerr == nil && resolved != "" {
+		walkRoot = resolved
+	}
 	entries := make([]atEntry, 0, 64)
 	visited := 0
 	rootOK := true
@@ -420,7 +429,7 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 			return fs.SkipAll
 		}
 		if err != nil {
-			if path == root {
+			if path == walkRoot {
 				rootOK = false
 				return err
 			}
@@ -429,7 +438,7 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 			}
 			return nil
 		}
-		rel, rerr := filepath.Rel(root, path)
+		rel, rerr := filepath.Rel(walkRoot, path)
 		if rerr != nil {
 			return nil
 		}
@@ -469,7 +478,7 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 		return nil
 	}
 	// Spend the scan budget on the requested directory before its subtrees.
-	walkErr := filepath.WalkDir(root, walk)
+	walkErr := filepath.WalkDir(walkRoot, walk)
 	listingRoot = false
 	for _, dir := range directDirs {
 		if ctx.Err() != nil || visited >= atMaxWalkEntries || len(entries) >= atMaxCandidates {
@@ -481,7 +490,7 @@ func walkAtEntries(ctx context.Context, root string) ([]atEntry, bool) {
 					return fs.SkipAll
 				}
 				// The directory itself was already counted in the first pass.
-				rel, err := filepath.Rel(root, path)
+				rel, err := filepath.Rel(walkRoot, path)
 				if err != nil {
 					return fs.SkipAll
 				}

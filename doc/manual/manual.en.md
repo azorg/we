@@ -1566,7 +1566,11 @@ name, `Tab` completes the directory from those alone (like `/cd`): a single
 child is inserted in full with `/`, several complete to their common name
 prefix; files and nested matches stay in the menu and never block directory
 completion (for example `@doc/ai/au` → `@doc/ai/audit/`, while `adr/` and
-`audit/` keep `@doc/ai/a` unchanged, as `/cd` does). Substring and fuzzy
+`audit/` keep `@doc/ai/a` unchanged, as `/cd` does). Paths through `~/` and a
+directory that is itself a symbolic link are supported: when `~/work` is a
+symlink to a directory holding `linux/`, `@~/work/li` + `Tab` yields
+`@~/work/linux/` (like `/cd ~/work/li`); symlinks inside subdirectories are
+not followed. Substring and fuzzy
 matches stay in the menu but do not narrow the prefix or cancel completion
 while name-prefix matches exist.
 The initial highlight is not a selection. Neither repeated `Tab` nor
