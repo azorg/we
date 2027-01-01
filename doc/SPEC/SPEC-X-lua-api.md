@@ -27,6 +27,7 @@
 | Назначение | Полные имена |
 |---|---|
 | Глобальные функции регистрации, событий и вывода | `log` `on` `print` `registerCommand` `registerEntryRenderer` `registerFlag` `registerMessageRenderer` `registerProvider` `registerRenderer` `registerShortcut` `registerTool` `registerToolRenderer` |
+| Загрузка модулей расширения | `require` |
 | Глобальный JSON | `json.decode` `json.encode` |
 | Базовые функции | `we.log` `we.permission` |
 | Запуск субагента | `we.agent.spawn` |

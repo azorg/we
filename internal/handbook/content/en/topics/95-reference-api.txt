@@ -74,6 +74,7 @@ One-line signatures with short descriptions; full parameters and examples are in
 - `registerShortcut` — Lua API function/field (details in `extensions`)
 - `registerTool` — Lua API function/field (details in `extensions`)
 - `registerToolRenderer` — Lua API function/field (details in `extensions`)
+- `require` — Lua API function/field (details in `extensions`)
 - `we` — Lua API function/field (details in `extensions`)
 - `we.agent` — Lua API function/field (details in `extensions`)
 - `we.agent.spawn` — Lua API function/field (details in `extensions`)

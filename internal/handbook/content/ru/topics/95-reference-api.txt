@@ -74,6 +74,7 @@ tags: [api, lua, go, python, mcp, расширения, reference]
 - `registerShortcut` — функция/поле Lua API (подробнее — `extensions`)
 - `registerTool` — функция/поле Lua API (подробнее — `extensions`)
 - `registerToolRenderer` — функция/поле Lua API (подробнее — `extensions`)
+- `require` — функция/поле Lua API (подробнее — `extensions`)
 - `we` — функция/поле Lua API (подробнее — `extensions`)
 - `we.agent` — функция/поле Lua API (подробнее — `extensions`)
 - `we.agent.spawn` — функция/поле Lua API (подробнее — `extensions`)

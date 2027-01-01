@@ -141,7 +141,12 @@ description: 'Разработка и правка Lua-расширений we: 
   только для `we.logger.*`. Только минимальные явные права, без `*`.
   Проверять типы, `nil`/`false`, массивы (только целые ключи `1..n` без
   дыр; map/строку отклонять), лимиты; не логировать секреты и сырой ввод.
-  В песочнице нет `os`, `io`, `require` — использовать `we.*`.
+  В песочнице нет `os`, `io`, `package`, `dofile`, `loadfile`, `load`,
+  `loadstring`, `module` — только `we.*` и песочный `require(name)` внутри
+  каталога расширения (`REQ-EXT-075`). `require` принимает относительное имя
+  (`[A-Za-z0-9_-]`/`/`, суффикс `.lua` необязателен), симлинки и выход за
+  каталог отклоняются, лимиты: 1 МиБ на модуль, 4 МиБ суммарно, 64 модуля,
+  глубина 8; цикл — ошибка; модули кэшируются до `/reload`.
 - **Код и документация.** В каждом `.lua` (включая `doc.lua` и тест) —
   маркеры `-- File: "<имя>"` / `-- EOF: "<имя>"` с пустыми строками;
   комментарии, сообщения и README — по-английски; имена `snake_case`,
@@ -173,7 +178,7 @@ Lua API обновите правила выше и этот инвентарь.
 <!-- lua-api:begin -->
 `ctx` `json` `json.decode` `json.encode` `log` `on`
 `print` `registerCommand` `registerEntryRenderer` `registerFlag` `registerMessageRenderer` `registerProvider`
-`registerRenderer` `registerShortcut` `registerTool` `registerToolRenderer` `we` `we.agent`
+`registerRenderer` `registerShortcut` `registerTool` `registerToolRenderer` `require` `we` `we.agent`
 `we.agent.spawn` `we.auth` `we.auth.delete` `we.auth.set` `we.auth.status` `we.config`
 `we.config.get` `we.config.schema` `we.config.set` `we.db` `we.db.list` `we.db.open`
 `we.events` `we.events.emit` `we.events.on` `we.exec` `we.exec.capture` `we.exec.run` `we.exec.start`

@@ -110,7 +110,9 @@ permissions:
 ```
 
 - Lua-расширения исполняются в процессе в pure-Go `gopher-lua` песочнице без
-  `os`, `io` и `require`; таймауты отменяют долгие вызовы.
+  `os`, `io` и `package`; многофайловое расширение загружает свои модули через
+  песочный `require(name)` внутри каталога расширения (см. «Песочница» ниже);
+  таймауты отменяют долгие вызовы.
 - Ограничение `gopher-lua` v1.1.2 (известный upstream-дефект, BUG-0162): в коде
   расширений не полагайтесь на множественное присваивание, где правая часть
   читает уже перезаписываемую цель (`a, b = b, a`, `a, b = a + 1, a + b` и
@@ -1453,7 +1455,7 @@ end
 
 Песочница: доступны только безопасные библиотеки `string`, `table`,
 `math`, `coroutine`, `json.encode`/`json.decode`, `we.log`,
-`we.permission(name)`; `os`, `io`, `require`, `dofile`, `loadfile`,
+`we.permission(name)`; `os`, `io`, `dofile`, `loadfile`,
 `load`, `loadstring`, `module` и `collectgarbage` удалены. Хост по умолчанию даёт
 5 секунд на вызов. В манифесте Lua можно сократить это время через
 `permissions.limits.timeout-seconds` (целое положительное число секунд).

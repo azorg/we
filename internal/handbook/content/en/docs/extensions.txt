@@ -109,7 +109,9 @@ permissions:
 ```
 
 - Lua extensions run in-process in the pure-Go `gopher-lua` sandbox without
-  `os`, `io` or `require`; timeouts cancel long-running calls.
+  `os`, `io` or `package`; a multi-file extension loads its modules through the
+  sandboxed `require(name)` inside the extension directory (see "Sandbox"
+  below); timeouts cancel long-running calls.
 - `gopher-lua` v1.1.2 limitation (known upstream defect, BUG-0162): extension
   code must not rely on multiple assignment where the right side reads a target
   that is overwritten in the same statement (`a, b = b, a`, `a, b = a + 1, a + b`
@@ -1435,7 +1437,7 @@ end
 
 Sandbox: only the safe `string`, `table`, `math`, `coroutine` libraries,
 `json.encode`/`json.decode`, `we.log`, `we.permission(name)` are available;
-`os`, `io`, `require`, `dofile`, `loadfile`, `load`, `loadstring`, `module`
+`os`, `io`, `dofile`, `loadfile`, `load`, `loadstring`, `module`
 and `collectgarbage` are removed. The host defaults to 5 seconds per call. A Lua manifest can lower this
 limit with `permissions.limits.timeout-seconds` (positive whole seconds).
 `ctx.timeout_ms` reports the smaller limit; an earlier caller deadline still
