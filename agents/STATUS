@@ -1,1 +1,1 @@
-DONE rs0070-close 2027-01-01T18:13:13Z QA-0148: A5/A6 complete, full correctness and review verified; live endpoint not authorized
+DONE publish-lua 2027-01-01T19:11:47Z Lua installer ready for publication; make check passed with tui-width and govulncheck skipped

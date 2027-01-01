@@ -1,3 +1,8 @@
+## 2027-01-01 — Пользовательская установка Lua и голосов Piper
+
+- `make install-lua-extensions` упаковывает Lua-расширения из рабочего дерева и устанавливает их штатным CLI; отдельно размещает помощник и пару проверенных моделей RU/EN. Выбор существующего диктора не меняется. Piper и системные зависимости остаются внешними.
+- На базе `38bd97e1`: установка 22 пакетов в изолированный HOME, повтор без скачивания, синтез `we say --lang ru|en --out` в два PCM WAV. Артефакты прогона: `/tmp/we-lua-make-install.log`, `/tmp/we-lua-make-repeat.log`, `/tmp/we-lua-make.kyjLOicx/{ru,en}.wav`. `make scripts-check handbook-check index-check docs-i18n-check` проходит. Полный `make check` не завершился в лимите запуска (`/tmp/we-lua-make-full-check.log`, остановлен на fuzz-smoke). Повторный `make check` на базе `38bd97e1` — PASS (`/tmp/we-publish-lua-z3ned49v.log`); SKIP: `tui-width-check` (нет DISPLAY), `govulncheck-check` (не установлен govulncheck). Независимое ревью не проводилось.
+
 ## 2027-01-01 — RS-0070: перепроверка опубликованного снимка
 
 - [QA-0148](doc/ai/qa/0148.index-published-replay.md): на `4d54ffdf` тёплая матрица полного Linux 60/60, независимый повтор BUG-0210–0212 15/15 и конфигурационные проверки 30/30; обновления на исправленном снимке A4 — 13/13. Холодные A5/A6 завершились за 30:38,330 / 30:06,715 с побайтно совпавшими ответами `build`, `check`, `stats`; расширенная живая серия заблокирована до авторизации endpoint и бюджета.

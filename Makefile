@@ -70,6 +70,7 @@ scripts-check: ## bash syntax check for scripts
 	@bash scripts/test-brief.sh
 	@bash scripts/test-coord.sh
 	@bash scripts/test-wine-smoke.sh
+	@$(PY) scripts/test-install-lua-extensions.py
 	@for f in scripts/*.sh agents/*.sh; do bash -n "$$f"; done
 	@echo "scripts-check: ok"
 
@@ -494,6 +495,10 @@ root-check: ## require root (uid 0) for install/uninstall
 		echo "root-check: root privileges required (uid 0); run with sudo" >&2; \
 		exit 1; \
 	fi
+
+.PHONY: install-lua-extensions
+install-lua-extensions: build ## install or update user Lua extensions and RU/EN Piper voices (no sudo)
+	@$(PY) scripts/install-lua-extensions.py bin/$(PROJECT)
 
 install: root-check build build-redact build-minillm build-mcp-firefox build-mcp-chromium ## install we, redact, we-minillm, MCP servers, extensions, skills, man pages, docs (root)
 	@if [ "$$(id -u)" -ne 0 ]; then \
