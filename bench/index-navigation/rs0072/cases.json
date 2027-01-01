@@ -1,0 +1,72 @@
+[
+  {
+    "id": "go", "provider": "go", "path": "pkg/bytesize/format.go",
+    "grep": "^func[[:space:]]",
+    "expected": {"FormatUint": [20, 36], "Format": [40, 47]}
+  },
+  {
+    "id": "lua", "provider": "lua", "path": "samples/labels.lua",
+    "grep": "^[[:space:]]*(local[[:space:]]+)?function[[:space:]]",
+    "source": [
+      "local example = [=[",
+      "function demo() end",
+      "]=]",
+      "",
+      "local function label(n)",
+      "  local function prefix()",
+      "    return 'item-'",
+      "  end",
+      "  if n < 1 then",
+      "    return ''",
+      "  end",
+      "  return prefix() .. n",
+      "end",
+      "",
+      "function sample() return example end"
+    ],
+    "expected": {"label": [5, 13], "sample": [15, 15]}
+  },
+  {
+    "id": "c", "provider": "c-family", "path": "samples/labels.c",
+    "grep": "^[[:space:]]*(static[[:space:]]+)?int[[:space:]]+[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\(",
+    "source": [
+      "/*",
+      "int demo(void) { return 1; }",
+      "*/",
+      "int count(int n);",
+      "",
+      "static int clamp(int n)",
+      "{",
+      "    if (n < 0) {",
+      "        return 0;",
+      "    }",
+      "    return n;",
+      "}",
+      "",
+      "int count(int n) { return clamp(n) + 1; }"
+    ],
+    "expected": {"clamp": [6, 12], "count": [14, 14]}
+  },
+  {
+    "id": "rust", "provider": "rust", "path": "samples/labels.rs",
+    "grep": "^[[:space:]]*(pub[[:space:]]+)?fn[[:space:]]",
+    "source": [
+      "const EXAMPLE: &str = r#\"",
+      "fn demo() {}",
+      "\"#;",
+      "",
+      "fn label(n: u32) -> String {",
+      "    fn prefix() -> &'static str {",
+      "        \"item-\"",
+      "    }",
+      "    if n == 0 {",
+      "        return String::new();",
+      "    }",
+      "    format!(\"{}{}\", prefix(), n)",
+      "}",
+      "",
+      "pub fn sample() -> &'static str { EXAMPLE }"
+    ],
+    "expected": {"label": [5, 13], "sample": [15, 15]}
+  }
+]

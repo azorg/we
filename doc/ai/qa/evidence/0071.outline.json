@@ -1,0 +1,605 @@
+{
+  "study": "RS-0071 C vs D; four-file outline pilot",
+  "revision": "422cb59cc7720e524adf42bb2bb4c325ed135df2",
+  "frozen_at_utc": "2027-01-01T20:49:16.849303+00:00",
+  "anchors_sha256": "c697dcaf6c995061ee4cc08bca8e629729a131376c87951d77825157e8664307",
+  "runner_sha256": "b80f50176223653170a480066d85c53ef04698751025de9f8db45547a1da525f",
+  "wrapper_sha256": "c06393a5de7d730fa21833bf1375ba10c2119d29fe67b8453cd087fef739c77b",
+  "linux_release": "7.3.11",
+  "source_files": {
+    "pkg/markdown/math.go": {
+      "sha256": "95c5a1496204caaeeff67adb376f41c342d3f1fbd9a0b77e936a373193150fb0",
+      "bytes": 12360,
+      "lines": 412,
+      "origin": "we delivery"
+    },
+    "extensions/beep/main.lua": {
+      "sha256": "9df7b92cd211cc87170f9b4686c50ac648134c13ad495d0602b8d7db0ed0bfe6",
+      "bytes": 11237,
+      "lines": 315,
+      "origin": "we delivery extension"
+    },
+    "tools/lib/perf/tests/test-threadmap.c": {
+      "sha256": "71922a9365a5d1ccc7d6f6caa6c30dcdba534a571a7b2681e1f879e6e9e7b77e",
+      "bytes": 1595,
+      "lines": 73,
+      "origin": "Linux upstream test"
+    },
+    "samples/rust/rust_minimal.rs": {
+      "sha256": "d3dbcabad7ba6453e3977e72642b317b4d8b4546bb2d43a9cd3c88b069daee90",
+      "bytes": 1421,
+      "lines": 56,
+      "origin": "Linux upstream sample"
+    }
+  },
+  "providers": {
+    "index-go": {
+      "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+      "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+      "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+    },
+    "index-lua": {
+      "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+      "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "index-c-family": {
+      "manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+      "main.lua": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "index-rust": {
+      "manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+      "main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    }
+  },
+  "C_binary": {
+    "version": "we 0.0.2+422cb59",
+    "sha256": "2cbb54dc776d9fbba26a4e9e1394ef980dbd3abed925d979d370184ed8b4c01b"
+  },
+  "D_binary": {
+    "sha256": "2211006466eec115f7ae5527aad9ba508e3cb0478bcd451832277555c1ea4c37",
+    "toolchain": "go1.27.5",
+    "lua_dependency": [
+      "github.com/yuin/gopher-lua",
+      "v1.1.2"
+    ],
+    "no_sqlite_dependencies": true,
+    "no_store_or_agent_state": true
+  },
+  "grep": "grep (GNU grep) 3.11",
+  "E": "Universal Ctags 5.9.0, Copyright (C) 2015 Universal Ctags Team",
+  "preparation": {
+    "C_compile": {
+      "rc": 0,
+      "ms": 427.229,
+      "out_bytes": 0,
+      "stderr_bytes": 0
+    },
+    "D_compile": {
+      "rc": 0,
+      "ms": 180.018,
+      "out_bytes": 0,
+      "stderr_bytes": 0
+    },
+    "C_clean_builds": [
+      {
+        "rc": 0,
+        "ms": 38.843,
+        "out_bytes": 428,
+        "stderr_bytes": 0,
+        "files": {
+          "c-family": 1,
+          "go": 1,
+          "lua": 1,
+          "rust": 1
+        },
+        "sqlite_bytes": 147456,
+        "store_bytes": 147456
+      },
+      {
+        "rc": 0,
+        "ms": 39.919,
+        "out_bytes": 428,
+        "stderr_bytes": 0,
+        "files": {
+          "c-family": 1,
+          "go": 1,
+          "lua": 1,
+          "rust": 1
+        },
+        "sqlite_bytes": 147456,
+        "store_bytes": 147456
+      },
+      {
+        "rc": 0,
+        "ms": 42.014,
+        "out_bytes": 428,
+        "stderr_bytes": 0,
+        "files": {
+          "c-family": 1,
+          "go": 1,
+          "lua": 1,
+          "rust": 1
+        },
+        "sqlite_bytes": 147456,
+        "store_bytes": 147456
+      }
+    ]
+  },
+  "repeats": 5,
+  "results": {
+    "go": {
+      "path": "pkg/markdown/math.go",
+      "anchors": 4,
+      "arms": {
+        "C": {
+          "samples_ms": [
+            27.954,
+            26.686,
+            28.106,
+            27.111,
+            28.514
+          ],
+          "out_bytes": 3971,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 25,
+            "complete": true,
+            "exact": 4,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "D": {
+          "samples_ms": [
+            12.359,
+            12.772,
+            13.578,
+            11.133,
+            12.202
+          ],
+          "out_bytes": 1009,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 25,
+            "complete": true,
+            "exact": 4,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "grep": {
+          "samples_ms": [
+            2.223,
+            2.4,
+            2.155,
+            2.172,
+            2.192
+          ],
+          "out_bytes": 1118,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 19,
+            "starts": 4,
+            "missing_starts": []
+          }
+        },
+        "E": {
+          "samples_ms": [
+            3.546,
+            3.97,
+            3.492,
+            3.774,
+            3.554
+          ],
+          "out_bytes": 8155,
+          "stderr_bytes": 65,
+          "rc": 0,
+          "score": {
+            "rows": 33,
+            "starts": 4,
+            "exact_ranges": 4,
+            "exact_ranges_with_owner": 0,
+            "anchor_tags": {
+              "tokenizeInlineMath": [
+                [
+                  195,
+                  227,
+                  "markdown"
+                ]
+              ],
+              "restoreInlineMath": [
+                [
+                  230,
+                  235,
+                  "markdown"
+                ]
+              ],
+              "RenderInlineMath": [
+                [
+                  241,
+                  244,
+                  "markdown"
+                ]
+              ],
+              "matchBlockMath": [
+                [
+                  310,
+                  397,
+                  "markdown"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "C_D": {
+        "equal_row_multisets": true,
+        "valid_anchors": true
+      },
+      "equivalent_median_ms": {
+        "C": 27.954,
+        "D": 12.359
+      }
+    },
+    "lua": {
+      "path": "extensions/beep/main.lua",
+      "anchors": 4,
+      "arms": {
+        "C": {
+          "samples_ms": [
+            27.108,
+            27.288,
+            26.433,
+            28.378,
+            29.298
+          ],
+          "out_bytes": 2838,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 18,
+            "complete": true,
+            "exact": 4,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "D": {
+          "samples_ms": [
+            7.411,
+            6.455,
+            7.566,
+            7.445,
+            7.618
+          ],
+          "out_bytes": 586,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 18,
+            "complete": true,
+            "exact": 4,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "grep": {
+          "samples_ms": [
+            2.131,
+            2.22,
+            2.145,
+            2.246,
+            2.159
+          ],
+          "out_bytes": 590,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 18,
+            "starts": 4,
+            "missing_starts": []
+          }
+        },
+        "E": {
+          "samples_ms": [
+            3.071,
+            3.547,
+            3.372,
+            3.745,
+            3.271
+          ],
+          "out_bytes": 2748,
+          "stderr_bytes": 65,
+          "rc": 0,
+          "score": {
+            "rows": 18,
+            "starts": 4,
+            "exact_ranges": 0,
+            "exact_ranges_with_owner": 0,
+            "anchor_tags": {
+              "wav_file": [
+                [
+                  180,
+                  null,
+                  ""
+                ]
+              ],
+              "volume_arg": [
+                [
+                  226,
+                  null,
+                  ""
+                ]
+              ],
+              "play": [
+                [
+                  247,
+                  null,
+                  ""
+                ]
+              ],
+              "event": [
+                [
+                  303,
+                  null,
+                  ""
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "C_D": {
+        "equal_row_multisets": true,
+        "valid_anchors": true
+      },
+      "equivalent_median_ms": {
+        "C": 27.288,
+        "D": 7.445
+      }
+    },
+    "c": {
+      "path": "tools/lib/perf/tests/test-threadmap.c",
+      "anchors": 4,
+      "arms": {
+        "C": {
+          "samples_ms": [
+            27.257,
+            25.993,
+            25.095,
+            28.082,
+            25.74
+          ],
+          "out_bytes": 748,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 4,
+            "complete": true,
+            "exact": 4,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "D": {
+          "samples_ms": [
+            10.529,
+            11.326,
+            10.726,
+            10.241,
+            11.867
+          ],
+          "out_bytes": 172,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 4,
+            "complete": true,
+            "exact": 4,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "grep": {
+          "samples_ms": [
+            2.094,
+            2.251,
+            2.292,
+            2.376,
+            2.13
+          ],
+          "out_bytes": 186,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 4,
+            "starts": 4,
+            "missing_starts": []
+          }
+        },
+        "E": {
+          "samples_ms": [
+            3.573,
+            3.792,
+            3.179,
+            3.25,
+            3.63
+          ],
+          "out_bytes": 905,
+          "stderr_bytes": 65,
+          "rc": 0,
+          "score": {
+            "rows": 4,
+            "starts": 4,
+            "exact_ranges": 4,
+            "exact_ranges_with_owner": 4,
+            "anchor_tags": {
+              "libperf_print": [
+                [
+                  8,
+                  12,
+                  ""
+                ]
+              ],
+              "test_threadmap_array": [
+                [
+                  14,
+                  43,
+                  ""
+                ]
+              ],
+              "THREADS_NR": [
+                [
+                  45,
+                  45,
+                  ""
+                ]
+              ],
+              "test_threadmap": [
+                [
+                  46,
+                  73,
+                  ""
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "C_D": {
+        "equal_row_multisets": true,
+        "valid_anchors": true
+      },
+      "equivalent_median_ms": {
+        "C": 25.993,
+        "D": 10.726
+      }
+    },
+    "rust": {
+      "path": "samples/rust/rust_minimal.rs",
+      "anchors": 3,
+      "arms": {
+        "C": {
+          "samples_ms": [
+            25.04,
+            26.484,
+            25.526,
+            26.689,
+            26.061
+          ],
+          "out_bytes": 571,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 3,
+            "complete": true,
+            "exact": 3,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "D": {
+          "samples_ms": [
+            4.432,
+            4.706,
+            4.568,
+            4.168,
+            4.022
+          ],
+          "out_bytes": 141,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 3,
+            "complete": true,
+            "exact": 3,
+            "missing": [],
+            "actual_for_missing": {}
+          }
+        },
+        "grep": {
+          "samples_ms": [
+            1.931,
+            2.346,
+            2.127,
+            2.146,
+            1.982
+          ],
+          "out_bytes": 115,
+          "stderr_bytes": 0,
+          "rc": 0,
+          "score": {
+            "rows": 3,
+            "starts": 3,
+            "missing_starts": []
+          }
+        },
+        "E": {
+          "samples_ms": [
+            3.876,
+            3.184,
+            3.461,
+            3.469,
+            3.036
+          ],
+          "out_bytes": 1118,
+          "stderr_bytes": 65,
+          "rc": 0,
+          "score": {
+            "rows": 6,
+            "starts": 3,
+            "exact_ranges": 0,
+            "exact_ranges_with_owner": 0,
+            "anchor_tags": {
+              "RustMinimal": [
+                [
+                  51,
+                  null,
+                  ""
+                ],
+                [
+                  29,
+                  null,
+                  ""
+                ],
+                [
+                  25,
+                  null,
+                  ""
+                ]
+              ],
+              "init": [
+                [
+                  30,
+                  null,
+                  "RustMinimal"
+                ]
+              ],
+              "drop": [
+                [
+                  52,
+                  null,
+                  "RustMinimal"
+                ]
+              ]
+            }
+          }
+        }
+      },
+      "C_D": {
+        "equal_row_multisets": true,
+        "valid_anchors": true
+      },
+      "equivalent_median_ms": {
+        "C": 26.061,
+        "D": 4.432
+      }
+    }
+  }
+}

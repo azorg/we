@@ -1,0 +1,106 @@
+// File: "outline.go.in"
+
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"strings"
+	"time"
+
+	lua "github.com/yuin/gopher-lua"
+)
+
+type reply struct {
+	Status string  `json:"status"`
+	Rows   [][]any `json:"rows"`
+}
+
+func outline(language, provider, source string) (reply, error) {
+	body := mustRead(provider)
+	const begin = "local analyzer = (function()\n"
+	const end = "\nend)()\n"
+	_, tail, found := strings.Cut(body, begin)
+	chunk, _, closed := strings.Cut(tail, end)
+	if !found || !closed || strings.Count(body, begin) != 1 || !strings.Contains(chunk, `-- EOF: "idx-`) {
+		return reply{}, fmt.Errorf("unexpected analyzer wrapper")
+	}
+	src := mustRead(source)
+	vm := lua.NewState(lua.Options{SkipOpenLibs: true, CallStackSize: 128, RegistrySize: 4096, RegistryMaxSize: 16384, RegistryGrowStep: 1024})
+	defer vm.Close()
+	for _, lib := range []struct {
+		name string
+		open lua.LGFunction
+	}{{"base", lua.OpenBase}, {"table", lua.OpenTable}, {"string", lua.OpenString}, {"math", lua.OpenMath}, {"coroutine", lua.OpenCoroutine}} {
+		vm.Push(vm.NewFunction(lib.open))
+		vm.Push(lua.LString(lib.name))
+		vm.Call(1, 0)
+	}
+	for _, name := range []string{"dofile", "loadfile", "load", "loadstring", "require", "module", "collectgarbage", "newproxy"} {
+		vm.SetGlobal(name, lua.LNil)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	vm.SetContext(ctx)
+	fn, err := vm.LoadString(chunk)
+	if err != nil {
+		return reply{}, err
+	}
+	if err := vm.CallByParam(lua.P{Fn: fn, NRet: 1, Protect: true}); err != nil {
+		return reply{}, err
+	}
+	desc := vm.CheckTable(-1)
+	vm.Pop(1)
+	entry, returns := "analyze", 2
+	if language == "go" {
+		entry, returns = "parse", 3
+	}
+	if err := vm.CallByParam(lua.P{Fn: desc.RawGetString(entry), NRet: returns, Protect: true}, lua.LString(language), lua.LString(src), lua.LNumber(220000)); err != nil {
+		return reply{}, err
+	}
+	status, rows := vm.CheckString(-returns), vm.CheckTable(1-returns)
+	out := reply{Status: status, Rows: make([][]any, 0, rows.Len())}
+	for i := 1; i <= rows.Len(); i++ {
+		row, ok := rows.RawGetInt(i).(*lua.LTable)
+		if !ok || row.Len() != 5 {
+			return reply{}, fmt.Errorf("invalid analyzer row %d", i)
+		}
+		kind, kindOK := row.RawGetInt(1).(lua.LString)
+		name, nameOK := row.RawGetInt(2).(lua.LString)
+		owner, ownerOK := row.RawGetInt(3).(lua.LString)
+		start, startOK := row.RawGetInt(4).(lua.LNumber)
+		end, endOK := row.RawGetInt(5).(lua.LNumber)
+		if !kindOK || !nameOK || !ownerOK || !startOK || !endOK || kind == "" || name == "" || start < 1 || end < start || start != lua.LNumber(int(start)) || end != lua.LNumber(int(end)) {
+			return reply{}, fmt.Errorf("invalid analyzer fields in row %d", i)
+		}
+		out.Rows = append(out.Rows, []any{kind, name, owner, int(start), int(end)})
+	}
+	return out, nil
+}
+
+func mustRead(path string) string {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		panic(err)
+	}
+	return string(data)
+}
+
+func main() {
+	if len(os.Args) != 4 {
+		fmt.Fprintln(os.Stderr, "usage: outline LANGUAGE PROVIDER_MAIN SOURCE")
+		os.Exit(2)
+	}
+	out, err := outline(os.Args[1], os.Args[2], os.Args[3])
+	if err == nil {
+		err = json.NewEncoder(os.Stdout).Encode(out)
+	}
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// EOF: "outline.go.in"

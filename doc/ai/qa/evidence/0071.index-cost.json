@@ -1,0 +1,587 @@
+{
+  "defects": {
+    "records": {
+      "doc/ai/bugs/0115.escape-idx.md": "ИСПРАВЛЕН",
+      "doc/ai/bugs/0158.idx-many-files.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0159.idx-same-mtime.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0160.idx-sym-docs.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0170.index-mixed-build-time.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0171.index-linux-analysis.md": "ИСПРАВЛЕНО",
+      "doc/ai/bugs/0172.index-target-source-skip.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0180.index-store-journal-limit.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0188.index-bash-extensionless-shebang.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0196.index-js-ts-namespace.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0197.index-js-ts-function-expressions.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0198.index-js-ts-tsx-extensions.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0199.index-lua-assignment-functions.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0200.index-bash-prefixed-assignments.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0201.index-go-interface-methods.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0202.index-csharp-type-declarations.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0203.index-rust-item-kinds.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0204.index-docs-markdown-man-extensions.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0205.index-python-pyi-stubs.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0206.index-c-family-header-extensions.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0207.index-kotlin-constructor-init.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0208.index-provider-owner-not-exposed.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0209.index-provider-regression-gaps.md": "ЗАКРЫТ",
+      "doc/ai/bugs/0210.index-quota-preservation.md": "ОТКРЫТ",
+      "doc/ai/bugs/0211.index-false-capped-truncation.md": "ОТКРЫТ",
+      "doc/ai/bugs/0212.index-refs-whitespace.md": "ОТКРЫТ"
+    },
+    "related_upstream_shared_not_counted": "doc/ai/bugs/0162.lua-swap.md",
+    "selected_by_path": 26,
+    "status_at_snapshot": {
+      "ЗАКРЫТ": 21,
+      "ИСПРАВЛЕН": 1,
+      "ИСПРАВЛЕНО": 1,
+      "ОТКРЫТ": 3
+    }
+  },
+  "dynamic": {
+    "adapters_including_cli_static_maps_hook": {
+      "code": {
+        "files": 7,
+        "lines": 1478
+      },
+      "tests": {
+        "files": 30,
+        "lines": 6596
+      }
+    },
+    "external_providers": {
+      "code": {
+        "files": 20,
+        "lines": 14827
+      },
+      "doc_source": {
+        "files": 10,
+        "lines": 958
+      },
+      "generated_docs": {
+        "files": 20,
+        "lines": 10356
+      },
+      "manifests": {
+        "files": 10,
+        "lines": 185
+      },
+      "tests": {
+        "files": 11,
+        "lines": 1655
+      }
+    },
+    "fixtures": {
+      "files": 42,
+      "lines": 293
+    },
+    "go_host": {
+      "internal/idxbroker": {
+        "code": {
+          "files": 5,
+          "lines": 714
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 308
+        },
+        "tests": {
+          "files": 1,
+          "lines": 577
+        }
+      },
+      "internal/idxstore": {
+        "code": {
+          "files": 6,
+          "lines": 1661
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 459
+        },
+        "tests": {
+          "files": 1,
+          "lines": 1287
+        }
+      },
+      "internal/idxsvc": {
+        "code": {
+          "files": 8,
+          "lines": 2396
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1133
+        },
+        "tests": {
+          "files": 7,
+          "lines": 2529
+        }
+      }
+    },
+    "per_provider": {
+      "extensions/index-bash": {
+        "code": {
+          "files": 2,
+          "lines": 1199
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 93
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1050
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 18
+        },
+        "tests": {
+          "files": 1,
+          "lines": 135
+        }
+      },
+      "extensions/index-c-family": {
+        "code": {
+          "files": 2,
+          "lines": 2540
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 86
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1012
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 20
+        },
+        "tests": {
+          "files": 2,
+          "lines": 184
+        }
+      },
+      "extensions/index-csharp": {
+        "code": {
+          "files": 2,
+          "lines": 1339
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 93
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1026
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 18
+        },
+        "tests": {
+          "files": 1,
+          "lines": 150
+        }
+      },
+      "extensions/index-docs": {
+        "code": {
+          "files": 2,
+          "lines": 1271
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 104
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1018
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 20
+        },
+        "tests": {
+          "files": 1,
+          "lines": 177
+        }
+      },
+      "extensions/index-go": {
+        "code": {
+          "files": 2,
+          "lines": 1772
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 103
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1092
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 18
+        },
+        "tests": {
+          "files": 1,
+          "lines": 287
+        }
+      },
+      "extensions/index-js-ts": {
+        "code": {
+          "files": 2,
+          "lines": 1447
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 101
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1042
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 19
+        },
+        "tests": {
+          "files": 1,
+          "lines": 168
+        }
+      },
+      "extensions/index-kotlin": {
+        "code": {
+          "files": 2,
+          "lines": 1358
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 112
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1064
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 18
+        },
+        "tests": {
+          "files": 1,
+          "lines": 214
+        }
+      },
+      "extensions/index-lua": {
+        "code": {
+          "files": 2,
+          "lines": 1270
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 93
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1026
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 18
+        },
+        "tests": {
+          "files": 1,
+          "lines": 102
+        }
+      },
+      "extensions/index-python": {
+        "code": {
+          "files": 2,
+          "lines": 1232
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 84
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1008
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 18
+        },
+        "tests": {
+          "files": 1,
+          "lines": 105
+        }
+      },
+      "extensions/index-rust": {
+        "code": {
+          "files": 2,
+          "lines": 1399
+        },
+        "doc_source": {
+          "files": 1,
+          "lines": 89
+        },
+        "generated_docs": {
+          "files": 2,
+          "lines": 1018
+        },
+        "manifests": {
+          "files": 1,
+          "lines": 18
+        },
+        "tests": {
+          "files": 1,
+          "lines": 133
+        }
+      }
+    },
+    "store_lua_duplicate_check": {
+      "distinct_blobs": {
+        "files": 3,
+        "lines": 992
+      },
+      "path_weighted": {
+        "files": 10,
+        "lines": 3274
+      }
+    },
+    "total": {
+      "code": {
+        "files": 46,
+        "lines": 21076
+      },
+      "doc_source": {
+        "files": 10,
+        "lines": 958
+      },
+      "fixtures": {
+        "files": 42,
+        "lines": 293
+      },
+      "generated_docs": {
+        "files": 26,
+        "lines": 12256
+      },
+      "manifests": {
+        "files": 10,
+        "lines": 185
+      },
+      "tests": {
+        "files": 50,
+        "lines": 12644
+      }
+    }
+  },
+  "history": {
+    "rows": {
+      "bench": {
+        "commits": 8,
+        "pathspec": [
+          "bench/index-navigation"
+        ]
+      },
+      "defect_records": {
+        "commits": 32,
+        "pathspec": [
+          "doc/ai/bugs/????.idx-*.md",
+          "doc/ai/bugs/????.index-*.md",
+          "doc/ai/bugs/0115.escape-idx.md",
+          "doc/ai/bugs/0162.lua-swap.md"
+        ]
+      },
+      "deleted_predecessors": {
+        "commits": 44,
+        "pathspec": [
+          "internal/idx",
+          "internal/ext-idx",
+          "internal/tools/idx*.go",
+          "windows/cmd/we/index_windows_test.go"
+        ]
+      },
+      "fixtures": {
+        "commits": 3,
+        "pathspec": [
+          "internal/cmd/testdata/index-*"
+        ]
+      },
+      "host_and_adapters": {
+        "commits": 41,
+        "pathspec": [
+          "internal/idxbroker",
+          "internal/idxstore",
+          "internal/idxsvc",
+          "internal/cmd/idx*.go",
+          "internal/cmd/ext_index*.go",
+          "internal/cmd/tui_index_test.go",
+          "internal/tui/index_command*.go",
+          "internal/core/idx_permission_test.go",
+          "pkg/ext/index*.go"
+        ]
+      },
+      "providers": {
+        "commits": 16,
+        "pathspec": [
+          "extensions/index-*"
+        ]
+      },
+      "retained_static_maps_generated": {
+        "commits": 424,
+        "pathspec": [
+          "doc/ai/index"
+        ]
+      },
+      "retained_static_maps_generator": {
+        "commits": 6,
+        "pathspec": [
+          "internal/idxmaps",
+          "tools/indexmaps"
+        ]
+      }
+    },
+    "rule": "Non-merge git log path touches at revision, includes docs/tests in selected paths, not author time or all conceptual changes. Rows overlap; one commit can touch multiple groups. No rename following.",
+    "union_current_and_predecessors": 76,
+    "union_current_dynamic": 42
+  },
+  "limits": [
+    "Whole-file footprint, not deletion estimate. Static maps, their generator/gate, and shared Go/extension/security plumbing still serve other work. idx.go includes the static maps CLI hook; no whole-file charge of mixed integration paths.",
+    "Selected docs and bug records are not exhaustive: scattered mixed-topic manuals, trace text beyond marker lines, audits, debt, and undocumented defects are not charged. Bench is research, not shipped code.",
+    "No inference of engineering hours, money, incident rate, CPU/RSS, binary delta, or savings from replacing persistent storage with on-demand analysis. Analyzer and adapter costs are not all costs of persistence."
+  ],
+  "modules": {
+    "direct": {
+      "github.com/yuin/gopher-lua": {
+        "dedicated_production_import_files": [
+          "pkg/ext/index.go",
+          "pkg/ext/index_api.go"
+        ],
+        "other_production_import_files": [
+          "internal/luadoc/generate.go",
+          "internal/luaload/luaload.go",
+          "pkg/ext/db_lua.go",
+          "pkg/ext/lua.go",
+          "pkg/ext/lua_exec.go",
+          "pkg/ext/lua_http.go",
+          "pkg/ext/lua_jobs.go",
+          "pkg/ext/lua_logger.go",
+          "pkg/ext/lua_oauth.go",
+          "pkg/ext/lua_recovery.go",
+          "pkg/ext/lua_recovery_reply.go",
+          "pkg/ext/lua_timers.go",
+          "pkg/ext/lua_ws.go",
+          "pkg/ext/settings.go"
+        ],
+        "ownership": "shared direct",
+        "version": "v1.1.2"
+      },
+      "zombiezen.com/go/sqlite": {
+        "dedicated_production_import_files": [
+          "internal/idxstore/db.go",
+          "internal/idxstore/open_other.go",
+          "internal/idxstore/open_unix.go",
+          "internal/idxstore/store.go"
+        ],
+        "other_production_import_files": [
+          "internal/cmd/ext_db.go"
+        ],
+        "ownership": "shared direct",
+        "version": "v1.4.2"
+      }
+    },
+    "scope": "Direct imports in dedicated production Go files; selected documented SQLite transitives, not a full module graph. No dedicated-only direct module observed. Shared Lua VM and extension SQLite are not savings from dropping the workspace index.",
+    "shared_sqlite_transitives_named_in_pkg_EXTERNAL_md": {
+      "modernc.org/libc": "v1.83.6",
+      "modernc.org/mathutil": "v1.7.1",
+      "modernc.org/memory": "v1.13.2",
+      "modernc.org/sqlite": "v1.64.0"
+    }
+  },
+  "other_docs_selected": {
+    "defect_records_selected": {
+      "files": 26,
+      "lines": 4105
+    },
+    "handbook_ru_en_authored": {
+      "files": 2,
+      "lines": 217
+    },
+    "handbook_ru_en_generated_embed": {
+      "files": 2,
+      "lines": 217
+    },
+    "research_bench_markdown": {
+      "files": 7,
+      "lines": 181
+    },
+    "skills_mixed_or_generic": {
+      "files": 2,
+      "lines": 214
+    }
+  },
+  "physical_line_rule": "Tracked regular blobs only; LF-delimited physical lines, including blanks, comments and an unterminated last line. One count per tracked path (not deduplicated). Docs and fixtures are separate from code/testing.",
+  "reproduce": "python3 bench/index-navigation/rs0071/cost.py",
+  "retained_static_maps": {
+    "code": {
+      "files": 5,
+      "lines": 560
+    },
+    "generated_docs": {
+      "files": 4,
+      "lines": 141
+    },
+    "generated_maps": {
+      "files": 3,
+      "lines": 1355
+    },
+    "tests": {
+      "files": 2,
+      "lines": 719
+    }
+  },
+  "revision": "422cb59cc7720e524adf42bb2bb4c325ed135df2",
+  "shared_go_integration_whole_files_not_chargeable": {
+    "code": {
+      "files": 18,
+      "lines": 18027
+    },
+    "tests": {
+      "files": 7,
+      "lines": 5542
+    }
+  },
+  "spec": {
+    "ac_idx_rows": {
+      "current": 7,
+      "obsolete": 5
+    },
+    "inv_idx_markers_in_spec": 0,
+    "marker_bearing_lines_including_cross_references_not_additive": {
+      "doc/SPEC/SPEC-B-data-model.md": 1,
+      "doc/SPEC/SPEC-D-interfaces.md": 18,
+      "doc/SPEC/SPEC-F-security.md": 10,
+      "doc/SPEC/SPEC-H-traceability.md": 13,
+      "doc/SPEC/SPEC-Q-acceptance.md": 12,
+      "doc/SPEC/SPEC-R-tools.md": 2,
+      "doc/SPEC/SPEC-V-tui-commands.md": 2,
+      "doc/SPEC/SPEC.md": 50,
+      "doc/SPEC/TRACE-MAP.tsv": 33,
+      "doc/SPEC/TRACE.tsv": 33
+    },
+    "physical_lines_selected_nonoverlapping_excerpts": {
+      "SPEC-D_2.4d_current": 112,
+      "SPEC-D_2.4d_historical": 63,
+      "SPEC-F_REQ-SEC-052_current": 26,
+      "SPEC-F_REQ-SEC-052_historical": 20,
+      "SPEC-Q_AC-IDX_rows": 12,
+      "SPEC_REQ-IDX-001_to_020": 228
+    },
+    "related_security_req": "REQ-SEC-052",
+    "req_idx_definitions": 20,
+    "retained_maps_req": "REQ-IDX-007"
+  },
+  "study": "RS-0071"
+}

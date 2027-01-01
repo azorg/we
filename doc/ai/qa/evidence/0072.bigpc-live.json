@@ -1,0 +1,807 @@
+{
+  "version": "rs0072-bigpc-local-llm-v1",
+  "original_evidence_sha256": "597fe35f1d9728ebfa1f370e57721893eafad1093c5c331836d5dc28d24398f2",
+  "original_freeze_sha256": "68f009f4717bf391f43c185fc2006d28ff21c799499941c98914b17846a3d8b8",
+  "endpoint_sha256": "783152de68ad39707e5111531e25fe44a99ab5689623edf190a1a2176f4ca2f6",
+  "runner_sha256": "ca8af499e1ce12498249142fe75c0833b41a056d7a40cd536cf97ff70dd90892",
+  "protocol": {
+    "source_revision": "422cb59cc7720e524adf42bb2bb4c325ed135df2",
+    "binary_sha256": "215cc01d853bb7d1c2ba03f572e5a58a80cf275c2f5119c4455b677f198c9184",
+    "script_sha256": "06b16f77054e2e7bc8339d33b4a5ba32a18921fd4136c5f3b8e7071ade91085d",
+    "cases_sha256": "98f5592a1ad64a0974a929e26180ae0c285eed0979bd30a3a952a5a182d75e0d",
+    "provider_sha256": {
+      "index-go": {
+        "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+        "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+        "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+      },
+      "index-lua": {
+        "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+        "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+        "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+      },
+      "index-c-family": {
+        "manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+        "main.lua": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9",
+        "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+      },
+      "index-rust": {
+        "manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+        "main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+        "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+      }
+    },
+    "index_build_ms": 30.184,
+    "model_ref": "BigPC/local-llm",
+    "isolating_setup": "Offline index in temporary four-file workspace; provider data only. Stateless one-message API, no tools, retrieval, history or session. Same complete numbered source in both prompts. A: GNU grep exact-path candidates. C: we idx file JSON records.",
+    "oracle": "Independent manual source inventory: Go tracked source; Lua/C/Rust public authored fixtures, answer spans fixed directly from definition and close lines.",
+    "scorer": "Exact ASCII lines Name: START-END, optional single trailing LF, no whitespace outside the grammar. Format requires stop, at least one row, all lines matching the grammar and no reversed ranges. Order ignored. Per expected name, count presence when parsed at least once and exact range only when parsed exactly once with both coordinates correct. Full requires format, all exact ranges, no extras or duplicates. Missing/error attempts score zero. No repairs, reruns or substitutions.",
+    "params": {
+      "model": "local-llm",
+      "temperature": 0,
+      "max_tokens": 512,
+      "stream": false,
+      "chat_template_kwargs": {
+        "enable_thinking": false
+      }
+    },
+    "attempt_deadline_s": 120,
+    "pair_schedule": [
+      [
+        "go",
+        "AC"
+      ],
+      [
+        "lua",
+        "CA"
+      ],
+      [
+        "c",
+        "AC"
+      ],
+      [
+        "rust",
+        "CA"
+      ],
+      [
+        "rust",
+        "AC"
+      ],
+      [
+        "c",
+        "CA"
+      ],
+      [
+        "lua",
+        "AC"
+      ],
+      [
+        "go",
+        "CA"
+      ]
+    ],
+    "signal_rule": "C-A full rate >= 10 percentage points; or C full rate and exact range count not worse and >= 20% median paired reduction in prompt+completion tokens or API+lookup wall time among pairs with both full (at least 4 eligible pairs).",
+    "cases": {
+      "go": {
+        "path": "pkg/bytesize/format.go",
+        "source_sha256": "c3f413d026f5141412ebd146961c96f06e93c0bdda3e7045738160ecc1a8b1f0",
+        "expected": {
+          "FormatUint": [
+            20,
+            36
+          ],
+          "Format": [
+            40,
+            47
+          ]
+        },
+        "grep": "^func[[:space:]]",
+        "source_lines": 49,
+        "shared_read_sha256": "b1706ea329227f0b5963807aa16e729f9f53bd09527715468f3539ed946a3e4c",
+        "lookup": {
+          "A": "20:func FormatUint(n uint64) string {\n40:func Format(n int64) string {",
+          "C": "[{\"path\":\"pkg/bytesize/format.go\",\"start\":12,\"end\":12,\"line\":12,\"kind\":\"const\",\"name\":\"formatScale\",\"language\":\"go\",\"provider\":\"go\",\"status\":\"complete\"},{\"path\":\"pkg/bytesize/format.go\",\"start\":15,\"end\":15,\"line\":15,\"kind\":\"var\",\"name\":\"units\",\"language\":\"go\",\"provider\":\"go\",\"status\":\"complete\"},{\"path\":\"pkg/bytesize/format.go\",\"start\":20,\"end\":36,\"line\":20,\"kind\":\"func\",\"name\":\"FormatUint\",\"language\":\"go\",\"provider\":\"go\",\"status\":\"complete\"},{\"path\":\"pkg/bytesize/format.go\",\"start\":40,\"end\":47,\"line\":40,\"kind\":\"func\",\"name\":\"Format\",\"language\":\"go\",\"provider\":\"go\",\"status\":\"complete\"}]"
+        },
+        "lookup_ms": {
+          "A": 2.072,
+          "C": 25.285
+        },
+        "prompt_sha256": {
+          "A": "785676302a16c5c1cbcd68848c0bcbf67707944f004dc93564826db0efeef36a",
+          "C": "b42c1220bf67ea4d6d11dd1bd966ff669afb3423eb6aa544ddf4f3f82c326636"
+        }
+      },
+      "lua": {
+        "path": "samples/labels.lua",
+        "source_sha256": "e88ccae1322a90edc255cf177b3fd82c82c3126e9b54bc5a6743237ea6cebb87",
+        "expected": {
+          "label": [
+            5,
+            13
+          ],
+          "sample": [
+            15,
+            15
+          ]
+        },
+        "grep": "^[[:space:]]*(local[[:space:]]+)?function[[:space:]]",
+        "source_lines": 15,
+        "shared_read_sha256": "d065b41b26bb71530cc8de1b325ef86c03303eea004629a18382ea763e88c526",
+        "lookup": {
+          "A": "2:function demo() end\n5:local function label(n)\n6:  local function prefix()\n15:function sample() return example end",
+          "C": "[{\"path\":\"samples/labels.lua\",\"start\":5,\"end\":13,\"line\":5,\"kind\":\"func\",\"name\":\"label\",\"language\":\"lua\",\"provider\":\"lua\",\"status\":\"complete\"},{\"path\":\"samples/labels.lua\",\"start\":6,\"end\":8,\"line\":6,\"kind\":\"func\",\"name\":\"prefix\",\"owner\":\"label\",\"language\":\"lua\",\"provider\":\"lua\",\"status\":\"complete\"},{\"path\":\"samples/labels.lua\",\"start\":15,\"end\":15,\"line\":15,\"kind\":\"func\",\"name\":\"sample\",\"language\":\"lua\",\"provider\":\"lua\",\"status\":\"complete\"}]"
+        },
+        "lookup_ms": {
+          "A": 2.174,
+          "C": 23.044
+        },
+        "prompt_sha256": {
+          "A": "7cf12d83d40a1c81fd2c043826278d2ed14797627efffde5572cd86508f6df4a",
+          "C": "e1e93f80d226cc88585f054b2000f9047a17145f446a1a43f43651e3b9af709c"
+        }
+      },
+      "c": {
+        "path": "samples/labels.c",
+        "source_sha256": "b645fa525698522c0a5bce1d53b530fd09c7379c205c0ec5426685f821da54fa",
+        "expected": {
+          "clamp": [
+            6,
+            12
+          ],
+          "count": [
+            14,
+            14
+          ]
+        },
+        "grep": "^[[:space:]]*(static[[:space:]]+)?int[[:space:]]+[[:alpha:]_][[:alnum:]_]*[[:space:]]*\\(",
+        "source_lines": 14,
+        "shared_read_sha256": "c996b3c5893d1fdc0223425bda4702fd8d74bb2829864f354c5e6cccf7cf70f7",
+        "lookup": {
+          "A": "2:int demo(void) { return 1; }\n4:int count(int n);\n6:static int clamp(int n)\n14:int count(int n) { return clamp(n) + 1; }",
+          "C": "[{\"path\":\"samples/labels.c\",\"start\":4,\"end\":4,\"line\":4,\"kind\":\"prototype\",\"name\":\"count\",\"language\":\"c\",\"provider\":\"c-family\",\"status\":\"complete\"},{\"path\":\"samples/labels.c\",\"start\":6,\"end\":12,\"line\":6,\"kind\":\"func\",\"name\":\"clamp\",\"language\":\"c\",\"provider\":\"c-family\",\"status\":\"complete\"},{\"path\":\"samples/labels.c\",\"start\":14,\"end\":14,\"line\":14,\"kind\":\"func\",\"name\":\"count\",\"language\":\"c\",\"provider\":\"c-family\",\"status\":\"complete\"}]"
+        },
+        "lookup_ms": {
+          "A": 2.116,
+          "C": 24.681
+        },
+        "prompt_sha256": {
+          "A": "5fb3b2e8c339ea7d0ec933f813d7a320eff3a700c31362f84e7f4a5acd35ca3a",
+          "C": "c52fafc2e38de2361c1e13fcfd6ae75cd8b90c8c33de16da1ecb2a13a68b7586"
+        }
+      },
+      "rust": {
+        "path": "samples/labels.rs",
+        "source_sha256": "1d6419e8884eec6a5a63811bbd1782727e1d2f357fe38cc2af9dd47cb4b3e377",
+        "expected": {
+          "label": [
+            5,
+            13
+          ],
+          "sample": [
+            15,
+            15
+          ]
+        },
+        "grep": "^[[:space:]]*(pub[[:space:]]+)?fn[[:space:]]",
+        "source_lines": 15,
+        "shared_read_sha256": "e83fd79c06bd7c3671b849a21b7856d6195d1fdea5db55fb99d0dff346db1156",
+        "lookup": {
+          "A": "2:fn demo() {}\n5:fn label(n: u32) -> String {\n6:    fn prefix() -> &'static str {\n15:pub fn sample() -> &'static str { EXAMPLE }",
+          "C": "[{\"path\":\"samples/labels.rs\",\"start\":1,\"end\":3,\"line\":1,\"kind\":\"const\",\"name\":\"EXAMPLE\",\"language\":\"rust\",\"provider\":\"rust\",\"status\":\"complete\"},{\"path\":\"samples/labels.rs\",\"start\":5,\"end\":13,\"line\":5,\"kind\":\"func\",\"name\":\"label\",\"language\":\"rust\",\"provider\":\"rust\",\"status\":\"complete\"},{\"path\":\"samples/labels.rs\",\"start\":6,\"end\":8,\"line\":6,\"kind\":\"func\",\"name\":\"prefix\",\"owner\":\"label\",\"language\":\"rust\",\"provider\":\"rust\",\"status\":\"complete\"},{\"path\":\"samples/labels.rs\",\"start\":15,\"end\":15,\"line\":15,\"kind\":\"func\",\"name\":\"sample\",\"language\":\"rust\",\"provider\":\"rust\",\"status\":\"complete\"}]"
+        },
+        "lookup_ms": {
+          "A": 2.117,
+          "C": 25.429
+        },
+        "prompt_sha256": {
+          "A": "e6cef9967e251db3bec7d83cbc46735a6702e94e1704a18dec6fa451f1ec35ad",
+          "C": "b4c5851c96f5d488cc6565711aa925b6c57b33b9eb7b3ecc712c7e562c8e6872"
+        }
+      }
+    },
+    "backend_weights": "unknown"
+  },
+  "frozen_utc": "2027-01-01T20:55:03.488566+00:00",
+  "freeze_sha256": "8abb8d12933a4f6d894f409b263a6e0395682a7b4c7642334e1c0815ba9b3958",
+  "started_utc": "2027-01-01T20:55:10.222644+00:00",
+  "attempts": [
+    {
+      "pair": 1,
+      "case": "go",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.072,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 354.896,
+      "usage": {
+        "prompt_tokens": 693,
+        "completion_tokens": 19,
+        "total_tokens": 712
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "FormatUint": {
+            "name": true,
+            "range": true
+          },
+          "Format": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 1,
+      "case": "go",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 25.285,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 437.499,
+      "usage": {
+        "prompt_tokens": 848,
+        "completion_tokens": 19,
+        "total_tokens": 867
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "FormatUint": {
+            "name": true,
+            "range": true
+          },
+          "Format": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 2,
+      "case": "lua",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 23.044,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 287.144,
+      "usage": {
+        "prompt_tokens": 350,
+        "completion_tokens": 17,
+        "total_tokens": 367
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": true,
+            "range": true
+          },
+          "sample": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 2,
+      "case": "lua",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.174,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 162.25,
+      "usage": {
+        "prompt_tokens": 252,
+        "completion_tokens": 17,
+        "total_tokens": 269
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": true,
+            "range": true
+          },
+          "sample": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 3,
+      "case": "c",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.116,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 273.557,
+      "usage": {
+        "prompt_tokens": 270,
+        "completion_tokens": 17,
+        "total_tokens": 287
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "clamp": {
+            "name": true,
+            "range": true
+          },
+          "count": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 3,
+      "case": "c",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 24.681,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 249.629,
+      "usage": {
+        "prompt_tokens": 352,
+        "completion_tokens": 17,
+        "total_tokens": 369
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "clamp": {
+            "name": true,
+            "range": true
+          },
+          "count": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 4,
+      "case": "rust",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 25.429,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 277.706,
+      "usage": {
+        "prompt_tokens": 412,
+        "completion_tokens": 17,
+        "total_tokens": 429
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": true,
+            "range": true
+          },
+          "sample": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 4,
+      "case": "rust",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.117,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 266.445,
+      "usage": {
+        "prompt_tokens": 292,
+        "completion_tokens": 20,
+        "total_tokens": 312
+      },
+      "score": {
+        "format": false,
+        "malformed_rows": 2,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": false,
+            "range": false
+          },
+          "sample": {
+            "name": false,
+            "range": false
+          }
+        },
+        "full": false
+      }
+    },
+    {
+      "pair": 5,
+      "case": "rust",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.117,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 409.915,
+      "usage": {
+        "prompt_tokens": 292,
+        "completion_tokens": 20,
+        "total_tokens": 312
+      },
+      "score": {
+        "format": false,
+        "malformed_rows": 2,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": false,
+            "range": false
+          },
+          "sample": {
+            "name": false,
+            "range": false
+          }
+        },
+        "full": false
+      }
+    },
+    {
+      "pair": 5,
+      "case": "rust",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 25.429,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 347.745,
+      "usage": {
+        "prompt_tokens": 412,
+        "completion_tokens": 17,
+        "total_tokens": 429
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": true,
+            "range": true
+          },
+          "sample": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 6,
+      "case": "c",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 24.681,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 425.917,
+      "usage": {
+        "prompt_tokens": 352,
+        "completion_tokens": 17,
+        "total_tokens": 369
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "clamp": {
+            "name": true,
+            "range": true
+          },
+          "count": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 6,
+      "case": "c",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.116,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 376.721,
+      "usage": {
+        "prompt_tokens": 270,
+        "completion_tokens": 17,
+        "total_tokens": 287
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "clamp": {
+            "name": true,
+            "range": true
+          },
+          "count": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 7,
+      "case": "lua",
+      "order": "AC",
+      "position": 1,
+      "arm": "A",
+      "lookup_ms": 2.174,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 151.192,
+      "usage": {
+        "prompt_tokens": 252,
+        "completion_tokens": 17,
+        "total_tokens": 269
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": true,
+            "range": true
+          },
+          "sample": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 7,
+      "case": "lua",
+      "order": "AC",
+      "position": 2,
+      "arm": "C",
+      "lookup_ms": 23.044,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 282.464,
+      "usage": {
+        "prompt_tokens": 350,
+        "completion_tokens": 17,
+        "total_tokens": 367
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "label": {
+            "name": true,
+            "range": true
+          },
+          "sample": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 8,
+      "case": "go",
+      "order": "CA",
+      "position": 1,
+      "arm": "C",
+      "lookup_ms": 25.285,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 448.385,
+      "usage": {
+        "prompt_tokens": 848,
+        "completion_tokens": 19,
+        "total_tokens": 867
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "FormatUint": {
+            "name": true,
+            "range": true
+          },
+          "Format": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    },
+    {
+      "pair": 8,
+      "case": "go",
+      "order": "CA",
+      "position": 2,
+      "arm": "A",
+      "lookup_ms": 2.072,
+      "status": "ok",
+      "finish": "stop",
+      "api_ms": 279.728,
+      "usage": {
+        "prompt_tokens": 693,
+        "completion_tokens": 19,
+        "total_tokens": 712
+      },
+      "score": {
+        "format": true,
+        "malformed_rows": 0,
+        "extra_rows": 0,
+        "duplicate_rows": 0,
+        "by_name": {
+          "FormatUint": {
+            "name": true,
+            "range": true
+          },
+          "Format": {
+            "name": true,
+            "range": true
+          }
+        },
+        "full": true
+      }
+    }
+  ],
+  "state": "completed",
+  "preflight_inventory": {
+    "http_status": 200,
+    "listed": 1,
+    "exact_requested_id_count": 1
+  },
+  "preflight": "pinned_bigpc_endpoint_exact_served_id_no_auth",
+  "summary": {
+    "arms": {
+      "A": {
+        "attempted": 8,
+        "full": 6,
+        "format": 6,
+        "names": 12,
+        "ranges": 12,
+        "statuses": {
+          "ok": 8
+        },
+        "finishes": {
+          "stop": 8
+        }
+      },
+      "C": {
+        "attempted": 8,
+        "full": 8,
+        "format": 8,
+        "names": 16,
+        "ranges": 16,
+        "statuses": {
+          "ok": 8
+        },
+        "finishes": {
+          "stop": 8
+        }
+      }
+    },
+    "pair_outcomes": {
+      "both": 6,
+      "C_only": 2
+    },
+    "paired_costs": {
+      "completed_pairs_api_ms": {
+        "pairs": 8,
+        "median_c_reduction_pct": -18.167
+      },
+      "both_full_api_ms": {
+        "pairs": 6,
+        "median_c_reduction_pct": -41.784
+      },
+      "completed_pairs_api_plus_lookup_ms": {
+        "pairs": 8,
+        "median_c_reduction_pct": -24.293
+      },
+      "both_full_api_plus_lookup_ms": {
+        "pairs": 6,
+        "median_c_reduction_pct": -48.865
+      },
+      "completed_pairs_total_tokens": {
+        "pairs": 8,
+        "median_c_reduction_pct": -32.501
+      },
+      "both_full_total_tokens": {
+        "pairs": 6,
+        "median_c_reduction_pct": -28.571
+      }
+    },
+    "c_minus_a_full_pp": 25.0,
+    "pilot_signal": true
+  },
+  "ended_utc": "2027-01-01T20:55:15.340200+00:00"
+}

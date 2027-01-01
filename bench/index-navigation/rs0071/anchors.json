@@ -1,0 +1,31 @@
+{
+  "revision": "422cb59cc7720e524adf42bb2bb4c325ed135df2",
+  "linux_release": "7.3.11",
+  "method": "Manual source-only review of numbered lines before any arm ran. Tuples are kind, name, owner, first and last inclusive lines; empty owner means file scope. This is a sampled anchor oracle, not a whole-file catalog.",
+  "cases": {
+    "go": {
+      "path": "pkg/markdown/math.go", "provider": "go", "origin": "we delivery",
+      "sha256": "95c5a1496204caaeeff67adb376f41c342d3f1fbd9a0b77e936a373193150fb0",
+      "grep_ere": "^func[[:space:]]+([[:alnum:]_]+|[(][^)]*[)][[:space:]]+[[:alnum:]_]+)[(]",
+      "anchors": [["func","tokenizeInlineMath","",195,227],["func","restoreInlineMath","",230,235],["func","RenderInlineMath","",241,244],["func","matchBlockMath","",310,397]]
+    },
+    "lua": {
+      "path": "extensions/beep/main.lua", "provider": "lua", "origin": "we delivery extension",
+      "sha256": "9df7b92cd211cc87170f9b4686c50ac648134c13ad495d0602b8d7db0ed0bfe6",
+      "grep_ere": "^(local[[:space:]]+)?function[[:space:]]+[[:alnum:]_.:]+[(]",
+      "anchors": [["func","wav_file","",180,185],["func","volume_arg","",226,241],["func","play","",247,262],["func","event","",303,309]]
+    },
+    "c": {
+      "path": "tools/lib/perf/tests/test-threadmap.c", "provider": "c-family", "origin": "Linux upstream test",
+      "sha256": "71922a9365a5d1ccc7d6f6caa6c30dcdba534a571a7b2681e1f879e6e9e7b77e",
+      "grep_ere": "^((static[[:space:]]+)?[[:alpha:]_][[:alnum:]_]*[[:space:]]+[[:alpha:]_][[:alnum:]_]*[(]|#[[:space:]]*define[[:space:]]+)",
+      "anchors": [["func","libperf_print","",8,12],["func","test_threadmap_array","",14,43],["macro","THREADS_NR","",45,45],["func","test_threadmap","",46,73]]
+    },
+    "rust": {
+      "path": "samples/rust/rust_minimal.rs", "provider": "rust", "origin": "Linux upstream sample",
+      "sha256": "d3dbcabad7ba6453e3977e72642b317b4d8b4546bb2d43a9cd3c88b069daee90",
+      "grep_ere": "^[[:space:]]*(fn|struct)[[:space:]]+[[:alpha:]_][[:alnum:]_]*",
+      "anchors": [["struct","RustMinimal","",25,27],["method","init","RustMinimal",30,48],["method","drop","RustMinimal",52,55]]
+    }
+  }
+}
