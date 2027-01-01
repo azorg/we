@@ -92,9 +92,10 @@ def run(cmd, **kw):
 def mark_wide_tables(html_text):
     """Tag wide tables so that code cells may break inside long tokens.
 
-    Wide tables (5+ columns, or 4 columns with long code tokens) overflow
-    the page width when code cells hold unbreakable tokens; the `wide`
-    class enables break opportunities for them in the PDF CSS.
+    Tables with 5+ columns, or any table with code tokens longer than 24
+    characters, overflow the page width when cells hold unbreakable tokens
+    (WeasyPrint 62 does not break them even at 3 columns); the `wide` class
+    enables break opportunities for them in the PDF CSS.
     """
 
     def repl(m):
@@ -105,7 +106,7 @@ def mark_wide_tables(html_text):
         tokens = re.findall(r"<code[^>]*>(.*?)</code>", table, re.S)
         longest = max((len(html.unescape(re.sub(r"<[^>]+>", "", t)))
                        for t in tokens), default=0)
-        if ncols >= 5 or (ncols >= 4 and longest > 24):
+        if ncols >= 5 or longest > 24:
             table = table.replace("<table", '<table class="wide"', 1)
         return table
 

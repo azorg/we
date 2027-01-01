@@ -645,9 +645,10 @@ make features-pdf     # FEATURES.md -> FEATURES.pdf (отпечаток FEATURES
   Gemini CLI — встроено, у Aider — `/web <url>`.
 - **Многоязычный расширяемый индекс исходного кода `we idx`:** локальный
   индекс объявлений на десяти языках и разделов документации с CLI,
-  инструментом агента `idx` и stdio MCP-мостом `we idx mcp`; собственные
-  Lua-анализаторы пользователя (`~/.we/ext-idx/idx-*.lua`) расширяют набор
-  языков без пересборки; у pi/opencode/codewhale — только живой
+  инструментом агента `idx` и stdio MCP-мостом `we idx mcp`; языки
+  поставляются расширениями-провайдерами (`extensions/index-*`), новый язык
+  добавляется установкой расширения без пересборки; у pi/opencode/codewhale —
+  только живой
   `grep`/`find`/`glob` (ripgrep/fd) и LSP-навигация, собственного
   расширяемого индекса нет (`doc/ai/research/0021.we-idx-vs-analogs.md`).
 - **Телеметрия отсутствует полностью:** у codewhale, Mistral Vibe,
