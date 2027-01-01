@@ -1,1 +1,1 @@
-DONE we/fix-index-review 2027-01-01T10:35:34Z BUG-0201, BUG-0202, BUG-0207 fixed; BUG-0206 blocked on out-of-scope manifest validator pkg/ext/index.go; evidence and cards updated
+DONE we 2027-01-01T11:00:11Z BUG-0196..0209 закрыты: 2 круга ревью gpt-6.3-astra, QA-0144, make check PASS, push выполнен
