@@ -1,0 +1,146 @@
+Index provider outline probe (BUG-0196..BUG-0209)
+==================================================
+Date: 2027-01-01
+Revision: develop d3821678; binary: bin/we (make build, 25 MB)
+Host: Linux, Go 1.27.5; compiler of analyzers: gopher-lua (in extensions)
+Env: WE_AGENT_DIR=/tmp/bugs/agent (extensions/index-* copied to ext/),
+     WE_MANAGED_POLICY=/tmp/bugs/agent/managed.yaml,
+     WEIDX_STORE_DIR=/tmp/bugs/store, workspace root /tmp/bugs/ws
+
+Fixture files in /tmp/bugs/ws (line numbers from nl -ba):
+--- ns.ts
+  1  export namespace Geometry {
+  2    export function area(r: number): number { return r * r; }
+  3    export interface Shape { }
+  4    export class Circle implements Shape { }
+  5  }
+  6  export function after(): void {}
+--- fexpr.js
+  1  export const fnExpr = function innerName(x) { return x; };
+  2  module.exports = function exported(x) { return x; };
+  3  class C {
+  4    #priv() {}
+  5    run() {}
+  6  }
+--- App.tsx
+  1  export function App() { return null; }
+--- lua_assign.lua
+  1  local M = {}
+  2  M.fn = function() end
+  3  M.sub.deep = function() end
+  4  local t = { field = function() end }
+  5  function M.plain() end
+  6  return M
+--- bash_prefix.sh
+  1  export PATH="/bin:$PATH"
+  2  readonly LIMIT=3
+  3  plain_var=1
+  4  f() {
+  5    local inner=2
+  6    readonly r=3
+  7    export E=4
+  8  }
+--- go_interface.go
+  1  package demo
+  2  
+  3  type Shape interface {
+  4  	Area() float64
+  5  	Perimeter() float64
+  6  }
+  7  
+  8  type Reader interface{ Read(p []byte) (int, error) }
+--- cs_types.cs
+  1  namespace Demo;
+  2  
+  3  public enum Mode { A, B }
+  4  
+  5  public struct Point { public int X; }
+  6  
+  7  public record Person(string Name);
+  8  
+  9  public delegate void Handler(int x);
+ 10  
+ 11  public class Service {
+ 12      public void Run() {}
+ 13  }
+--- rs_items.rs
+  1  pub type Alias = Vec<i32>;
+  2  pub const COUNT: usize = 1;
+  3  static GLOBAL: i32 = 2;
+  4  pub union Bits { a: u32, b: f32 }
+  5  macro_rules! my_macro { () => {} }
+  6  pub struct Kept;
+  7  pub fn kept() {}
+--- GUIDE.markdown
+  1  # Guide
+  2  
+  3  ## Install
+--- tool.2
+  1  .TH TOOL 2 "2026-01-01"
+  2  .SH NAME
+  3  tool \- demo
+--- stub.pyi
+  1  def helper(x: int) -> int: ...
+  2  class Shape: ...
+--- geom.hh
+  1  struct Point { int x; };
+  2  int helper(int a);
+--- util.hxx
+  1  int utility(int a);
+--- Service.kt
+  1  class Service {
+  2    constructor(x: Int) {
+  3    }
+  4    init {
+  5      println("x")
+  6    }
+  7    fun run() {}
+  8  }
+
+$ ./bin/we idx build --root /tmp/bugs/ws
+build: providers=10 files=8 records=15 db-bytes=368640
+  bash: status=complete files=1 records=2 db-bytes=36864
+  c-family: status=complete files=0 records=0 db-bytes=36864
+  csharp: status=complete files=1 records=3 db-bytes=36864
+  docs: status=complete files=0 records=0 db-bytes=36864
+  go: status=complete files=1 records=2 db-bytes=36864
+  js-ts: status=complete files=2 records=3 db-bytes=36864
+  kotlin: status=complete files=1 records=2 db-bytes=36864
+  lua: status=complete files=1 records=1 db-bytes=36864
+  python: status=complete files=0 records=0 db-bytes=36864
+  rust: status=complete files=1 records=2 db-bytes=36864
+
+$ ./bin/we idx export --root /tmp/bugs/ws --json --limit 500 (records per provider)
+  bash: records=2 items=[var plain_var 3-3; func f 4-8]
+  c-family: records=0 items=[] (geom.hh, util.hxx not scanned)
+  csharp: records=3 items=[namespace Demo 1-1; class Service 11-13; method Run 12-12]
+  docs: records=0 items=[] (GUIDE.markdown, tool.2 not scanned)
+  go: records=2 items=[type Shape 3-6; type Reader 8-8]
+  js-ts: records=3 items=[class C 3-6; method run 5-5; func after 6-6] (App.tsx not scanned)
+  kotlin: records=2 items=[class Service 1-8; func run 7-7]
+  lua: records=1 items=[func plain 5-5]
+  python: records=0 items=[] (stub.pyi not scanned)
+  rust: records=2 items=[struct Kept 6-6; func kept 7-7]
+
+Missing (expected declarations absent from the export):
+  js-ts   ns.ts: namespace Geometry 1-5, area 2-2, Shape 3-3, Circle 4-4
+  js-ts   fexpr.js: fnExpr 1-1, exported 2-2, #priv 4-4
+  lua     lua_assign.lua: M.fn 2-2, M.sub.deep 3-3, t.field 4-4
+  bash    bash_prefix.sh: PATH 1-1, LIMIT 2-2, inner 5-5, r 6-6, E 7-7
+  go      go_interface.go: Area 4-4, Perimeter 5-5, Read 8-8
+  csharp  cs_types.cs: enum Mode 3-3, struct Point 5-5, record Person 7-7, delegate Handler 9-9
+  rust    rs_items.rs: type Alias 1-1, const COUNT 2-2, static GLOBAL 3-3, union Bits 4-4, macro_rules my_macro 5-5
+  kotlin  Service.kt: constructor 2-3, init 4-6
+
+Not scanned at all (build files=0 for the provider):
+  js-ts  App.tsx (.tsx/.jsx/.mts/.cts not declared)
+  docs   GUIDE.markdown, tool.2 (.markdown/.mdx, man sections 2/4/6 not declared)
+  python stub.pyi (.pyi not declared)
+  c-family geom.hh, util.hxx (.hh/.hxx not declared)
+
+Owner field: `we idx export --json` items carry
+path/start/end/line/kind/name/language/provider/status and no owner;
+`we idx file` and `we idx sym` print only path:start-end.
+Providers still write owner into records (e.g. extensions/index-go/store.lua:19,67,202),
+but RECORD_COLUMNS (extensions/index-go/store.lua:31) does not select it and
+internal/idxsvc/types.go Record has no Owner field.
