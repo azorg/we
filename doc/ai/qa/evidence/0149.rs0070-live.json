@@ -1,0 +1,177 @@
+{
+  "qa": "QA-0149",
+  "study": "RS-0070",
+  "run": "run-01",
+  "date": "2027-01-01",
+  "local_artifacts": "dist/rs-0070/live/astra-full-linux-01",
+  "we_revision": "4d54ffdfd040dafbda034cd1e8a9a5d32974a78a",
+  "linux_version": "7.3.11",
+  "configured_model": "gpt-6.3-astra",
+  "sha256": {
+    "preflight/SHA256SUMS": "3a31bdea01ae0c8de5f2288101bda126b9abea253c64caef216e906d59d9f718",
+    "live.py": "13f15cfe9d5b72b6fcd0d3c7ec381b405204c8b21530828777fdcd5818e0cc0c",
+    "finalize.py": "5b683fd624ebf58a39d9ffbeb9ebdbcc256df6581521af42ce130aebd54fe667",
+    "run-01/runs.json": "a59c64501eb01b81ad97247198bda9fe2ee74d52cd781e0fc638d4cab05110a6",
+    "run-01/summary.json": "03d998fe30ca119781792362cab234bab502757b57b14301e831b656afadb63b",
+    "grade-run-01/blind.tsv": "5f436be0eaaa466d439a44a5039cb2b25132bd0c2ec602e0f13966814a47d2bd",
+    "grade-run-01/aggregate.py": "d5fbee0defaca6e0e165604ec2bccacdaec05b53344e757a355c6140168ac6d2",
+    "grade-run-01/outcomes.json": "a0c8b9e8cc2b4b7b744b0de1f97b4f64e2a0e79e769025d89c65bd43e1da8f40",
+    "preflight/README.md": "f5c7bdfc4e676e59c56e814218c3c97b25a5a64de313ae0eb4e30fca0c7220d1",
+    "preflight/answer.schema.json": "5023f36c3b7f08bb8cee62c3251caa44f55c00c31b29bde0f406923433f7b3e9",
+    "preflight/controls.json": "8aed924b59dda3e3f7a17f2a89d3ca7884db24856f4f007a7cf9d83e8ac41006",
+    "preflight/format-checks.json": "0cf6d28ccab12c61b69d407326f30385aef26c305fe758343bcf5a45a9e87973",
+    "preflight/matrix.json": "e3f127ae50e17e970aa050c05ce19c7af3a9e3c5444e10403ce434f1bb181406",
+    "preflight/preflight.py": "38454751b49b5618c7dbd80787778b66b8e88ccd4407d14cbf10cb4d9df5f530",
+    "preflight/previews.json": "7fd58f6890ccaa68c5c0c138aecb11a1a4c812f9441de43b4b2d6c59887a82ce",
+    "preflight/protocol.json": "8480529cf8584bdf0754393d3a0923037495405a02862a01af4e33f9d0a54fbf",
+    "preflight/semantic-key.json": "0d250e053cfd68d658eae6aa0ba19776d23990464a1daff7f34e001a8581271b",
+    "preflight/source-pins.json": "feca88fd07b9dfeeb6e376e1d889a6e03ed878b1958d3e944861f4e1c6415541",
+    "preflight/tasks.json": "6438630ba4d63551309cb53510e4f225c5756831eab4c018274a0ed08bae4ed9",
+    "we_binary": "2c6cbd04c165822f5bceff1d32d937945309fcfe9a4042f4699d3f666f95c1ee",
+    "A5_result.json": "a3bdd40e155313de68a8a014e76972482dc041faf5faa22e0896af6ed4c4fb7a",
+    "A5_C_db": "b696c6882a452f484102b7480d26807171ac1054e8e3f1742186ee6fadade45c",
+    "A5_Rust_db": "27d49e4d86dfde6c86b9a51fa082d3816f533b905becad4cc619399c4ba437e4"
+  },
+  "parity": {
+    "configured_previews_pass": 24,
+    "configured_previews_total": 24,
+    "common_fields_match_within_task": true,
+    "A_tools": ["read", "grep", "find", "ls"],
+    "B_adds": "idx",
+    "agent_advertised_both_denied_both": true,
+    "pairs_AB": 6,
+    "pairs_BA": 6,
+    "source_files_verified": 8,
+    "source_anchors_verified": 27,
+    "offline_probes_pass": 13,
+    "refs_match_gnu_grep": 5,
+    "B_check_stats_before": 12,
+    "B_check_stats_after": 12,
+    "A5_original_db_unchanged": true,
+    "indexed_files": 64985,
+    "index_records": 7348207
+  },
+  "outcome": {
+    "planned": 24,
+    "attempted": 24,
+    "statuses": {
+      "finished": 24
+    },
+    "completed_pairs": 12,
+    "idx_calls": 1,
+    "client_retries": 0,
+    "semantic_correct": 24,
+    "strict_json": 24,
+    "semantic_format_disagreements": 0,
+    "claims_pass": 48,
+    "claims_required": 48,
+    "timeouts": 0,
+    "failures": 0,
+    "not_run": 0,
+    "incomplete_pairs": 0,
+    "tool_errors": 0,
+    "runtime_stop_reason": null
+  },
+  "count_columns": ["planned", "attempted", "finished", "semantic_correct", "strict_json", "claims_pass", "claims_required"],
+  "counts_by_class": {
+    "navigation": {
+      "A": [4, 4, 4, 4, 4, 4, 4],
+      "B": [4, 4, 4, 4, 4, 4, 4]
+    },
+    "calls": {
+      "A": [4, 4, 4, 4, 4, 10, 10],
+      "B": [4, 4, 4, 4, 4, 10, 10]
+    },
+    "refs": {
+      "A": [4, 4, 4, 4, 4, 10, 10],
+      "B": [4, 4, 4, 4, 4, 10, 10]
+    },
+    "all": {
+      "A": [12, 12, 12, 12, 12, 24, 24],
+      "B": [12, 12, 12, 12, 12, 24, 24]
+    }
+  },
+  "tool_calls": {
+    "A": {
+      "read": 15,
+      "grep": 10
+    },
+    "B": {
+      "read": 16,
+      "grep": 9,
+      "idx": 1
+    }
+  },
+  "literal_read_partial_hits": {
+    "A": 2,
+    "B": 2
+  },
+  "only_idx": {
+    "task": "nav-rust",
+    "repeat": 2,
+    "arm": "B",
+    "replaced": "grep",
+    "read_both": true,
+    "tool_result_bytes_A_B": [554, 234],
+    "wall_ms_B_minus_A": -1630.462,
+    "total_tokens_B_minus_A": 509
+  },
+  "paired_definition": {
+    "delta": "B - A",
+    "percent": "100 * (B - A) / A within pair",
+    "summary_order": ["median", "min", "max"],
+    "byte_counters": "CLI telemetry, not wire bytes",
+    "all_classes_pooled_descriptive_only": true
+  },
+  "paired_by_class": {
+    "navigation": {
+      "joint_correct_pairs": 4,
+      "missing_pairs_any_metric": 0,
+      "wall_ms": [[-1688.424, -5248.741, -752.398], [-14.285, -40.439, -6.265]],
+      "input_tokens": [[451.5, -845, 636], [22.667, -28.214, 28.418]],
+      "output_tokens": [[-9.5, -52, 3], [-8.559, -32.704, 2.679]],
+      "total_tokens": [[427.0, -864, 636], [19.889, -27.817, 27.064]],
+      "request_bytes": [[2685.5, -3796, 3599], [24.512, -24.81, 28.148]],
+      "response_bytes": [[144.5, -3347, 1254], [0.615, -12.351, 4.612]]
+    },
+    "calls": {
+      "joint_correct_pairs": 4,
+      "missing_pairs_any_metric": 0,
+      "wall_ms": [[-1606.406, -4746.386, 362.693], [-8.803, -24.216, 2.303]],
+      "input_tokens": [[687.5, 505, 929], [15.576, 11.859, 30.967]],
+      "output_tokens": [[3.0, -11, 49], [1.233, -4.231, 20.082]],
+      "total_tokens": [[708.5, 494, 942], [14.898, 11.204, 29.065]],
+      "request_bytes": [[3794.0, 3128, 4678], [18.034, 14.331, 29.388]],
+      "response_bytes": [[-2213.0, -3436, 4072], [-4.47, -5.947, 7.829]]
+    },
+    "refs": {
+      "joint_correct_pairs": 4,
+      "missing_pairs_any_metric": 0,
+      "wall_ms": [[2015.249, -555.073, 2694.545], [15.238, -4.14, 28.026]],
+      "input_tokens": [[601.0, 398, 1678], [25.558, 23.384, 98.59]],
+      "output_tokens": [[19.0, 0, 36], [9.244, 0.0, 18.717]],
+      "total_tokens": [[602.5, 433, 1714], [23.862, 22.922, 89.411]],
+      "request_bytes": [[3455.5, 2290, 9424], [26.494, 24.136, 99.325]],
+      "response_bytes": [[437.0, -4, 6609], [0.978, -0.008, 12.754]]
+    },
+    "all": {
+      "joint_correct_pairs": 12,
+      "missing_pairs_any_metric": 0,
+      "wall_ms": [[-653.735, -5248.741, 2694.545], [-5.203, -40.439, 28.026]],
+      "input_tokens": [[601.0, -845, 1678], [23.043, -28.214, 98.59]],
+      "output_tokens": [[1.5, -52, 49], [0.872, -32.704, 20.082]],
+      "total_tokens": [[600.5, -864, 1714], [22.333, -27.817, 89.411]],
+      "request_bytes": [[3455.5, -3796, 9424], [24.512, -24.81, 99.325]],
+      "response_bytes": [[1.5, -3436, 6609], [0.005, -12.351, 12.754]]
+    }
+  },
+  "decision": {
+    "action": "stop_after_pilot",
+    "expand_matrix": false,
+    "correctness_delta_pp": 0,
+    "threshold_correctness_pp": 10,
+    "threshold_token_or_wall_reduction_percent": 20,
+    "minimum_joint_correct_pairs_per_class_for_efficiency": 6,
+    "classes_meeting_advantage_threshold": 0
+  }
+}
