@@ -1,0 +1,18 @@
+Baseline: e341073b
+$ go test ./internal/idxsvc -run TestIdxRecordsExposeOwner -count=1
+--- FAIL: TestIdxRecordsExposeOwner (0.00s)
+    --- FAIL: TestIdxRecordsExposeOwner/search (0.00s)
+        execute_test.go:982: merged records = [{Path:a.go Start:1 End:1 Line:0 Kind:method Name:run Language:go Provider:go-idx Status:complete Truncated:false Warnings:[]} {Path:a.go Start:2 End:2 Line:0 Kind:function Name:main Language:go Provider:go-idx Status:complete Truncated:false Warnings:[]} {Path:a.go Start:3 End:3 Line:0 Kind:method Name:other Language:go Provider:go-idx Status:complete Truncated:false Warnings:[]}], want four
+    --- FAIL: TestIdxRecordsExposeOwner/export (0.00s)
+        execute_test.go:982: merged records = [{Path:a.go Start:1 End:1 Line:0 Kind:method Name:run Language:go Provider:go-idx Status:complete Truncated:false Warnings:[]} {Path:a.go Start:2 End:2 Line:0 Kind:function Name:main Language:go Provider:go-idx Status:complete Truncated:false Warnings:[]} {Path:a.go Start:3 End:3 Line:0 Kind:method Name:other Language:go Provider:go-idx Status:complete Truncated:false Warnings:[]}], want four
+    execute_test.go:1026: limited result = {"status":"complete","records":[{"path":"a.go","start":1,"end":1,"kind":"method","name":"run","language":"go","provider":"go-idx","status":"complete"}],"truncated":true}, truncated=true, err=<nil>
+FAIL
+FAIL	github.com/azorg/we/internal/idxsvc	0.003s
+FAIL
+
+$ go test ./internal/cmd -run TestIdxFacadeOwner -count=1
+--- FAIL: TestIdxFacadeOwner (0.02s)
+    idx_facade_test.go:510: idx sym: Run owners = map[:2], want Service and Worker
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.027s
+FAIL

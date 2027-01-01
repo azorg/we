@@ -154,11 +154,24 @@ func decodeRecords(rp *reply, action string, opts Options) error {
 		if raw[0] != '[' {
 			return fmt.Errorf("records must be an array")
 		}
-		if err := json.Unmarshal(raw, &rp.items); err != nil {
+		var items []struct {
+			Record
+			Owner json.RawMessage `json:"owner"`
+		}
+		if err := json.Unmarshal(raw, &items); err != nil {
 			return fmt.Errorf("malformed records: %v", err)
 		}
-		if len(rp.items) > opts.MaxRecordsPerProvider {
-			return fmt.Errorf("too many records: %d", len(rp.items))
+		if len(items) > opts.MaxRecordsPerProvider {
+			return fmt.Errorf("too many records: %d", len(items))
+		}
+		rp.items = make([]Record, len(items))
+		for i, item := range items {
+			if item.Owner != nil {
+				if err := json.Unmarshal(item.Owner, &item.Record.Owner); err != nil || item.Record.Owner == "" {
+					return fmt.Errorf("record %d: owner must be a non-empty string", i)
+				}
+			}
+			rp.items[i] = item.Record
 		}
 		rp.count = len(rp.items)
 		return nil
@@ -184,7 +197,7 @@ func sanitizeRecord(r *Record, id string, decl Decl, replyStatus Status, action 
 		name  string
 		value string
 	}{
-		{"name", r.Name}, {"kind", r.Kind}, {"language", r.Language},
+		{"name", r.Name}, {"owner", r.Owner}, {"kind", r.Kind}, {"language", r.Language},
 	} {
 		if len(field.value) > opts.MaxRecordBytes {
 			return fmt.Errorf("%s too long", field.name)
@@ -216,6 +229,7 @@ func sanitizeRecord(r *Record, id string, decl Decl, replyStatus Status, action 
 		r.Language = languageFor(decl, r.Path)
 	}
 	r.Name = RedactText(r.Name)
+	r.Owner = RedactText(r.Owner)
 	r.Kind = RedactText(r.Kind)
 	r.Language = RedactText(r.Language)
 	warnings, err := sanitizeList(r.Warnings, opts.MaxRecordBytes)

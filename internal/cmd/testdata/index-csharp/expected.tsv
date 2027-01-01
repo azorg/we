@@ -1,0 +1,4 @@
+# Columns: path, kind, name, first line, last line (1-based, inclusive).
+# Open is checked separately and must mark the provider partial.
+src/Comments.cs	class	Visible	2	4
+src/Ordinary.cs	class	Kept	1	1

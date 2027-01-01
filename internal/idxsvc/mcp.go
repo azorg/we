@@ -272,7 +272,7 @@ func callMCPTool(ctx context.Context, reg *Registry, name string, raw json.RawMe
 	if req.Limit > MaxLimit {
 		req.Limit = MaxLimit
 	}
-	res, err := reg.Run(ctx, req)
+	res, err := reg.run(ctx, req, true)
 	if err != nil {
 		return mcpErrorText(req.Action, err), true
 	}
@@ -332,7 +332,7 @@ func mcpTools() []mcpTool {
 	return []mcpTool{
 		{
 			Name:        "search",
-			Description: "Search declarations and documents by case-insensitive substring; returns compact path:start-end lines.",
+			Description: "Search declarations and documents by case-insensitive substring; returns path:start-end lines with an owner when available.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -347,7 +347,7 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "symbol",
-			Description: "Find declarations of a symbol (exact name, else substring); returns path:start-end lines with kind and doc.",
+			Description: "Find declarations of a symbol (exact name, else substring); returns path:start-end lines with an owner when available.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -375,7 +375,7 @@ func mcpTools() []mcpTool {
 		},
 		{
 			Name:        "file",
-			Description: "List declarations, sections and the document entry of files matching a path substring.",
+			Description: "List declarations, sections and the document entry of files matching a path substring, with an owner when available.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{

@@ -21,6 +21,7 @@ and class stubs with an inline ellipsis body are complete declarations.
   the stored rows; `refs` reads the current text of each indexed file and
   matches the query literally on every line. The provider has no package or
   document entries, so `map` and `docs` reply with an empty record list.
+  Declaration records include `owner` when the analyzer supplies one.
   `export` returns the provider's stored records ordered by path, start and
   id (up to the requested limit, `truncated` when more exist); derived `refs`
   and `map` views are not part of the snapshot.

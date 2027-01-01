@@ -51,6 +51,7 @@ function Test_JsTs_LinesAndRows()
   eq(tsRows[1][1], "interface", "ts first kind")
   eq(tsRows[1][2], "Probe", "ts first name")
   local normalized = hooks.normalize_rows(rows)
+  eq(normalized[1].owner, rows[1][3], "normalized owner")
   eq(normalized[1].kind, "func", "normalized kind")
   eq(normalized[1].finish, 1, "normalized end")
   local ok = pcall(hooks.normalize_rows, {{"func", "", "", 1, 1}})
@@ -113,6 +114,17 @@ function Test_JsTs_RegistryGating()
   eq(type(captured.query), "function", "query handler")
   eq(type(captured.status), "function", "status handler")
   we = saved
+end
+
+-- Comment and string contents must not produce declarations.
+function Test_JsTs_FalsePositives()
+  local status, rows = hooks.analyze("js", [[// function hiddenComment() {}
+void `
+function hiddenString() {}
+`;
+]], 100)
+  eq(status, "complete", "status with comments and strings")
+  eq(#rows, 0, "declaration count")
 end
 
 -- EOF: "main_test.lua"

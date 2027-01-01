@@ -103,6 +103,11 @@ type queryEnvelope struct {
 // validation, merging/deduplication/ordering/limits, the completeness matrix,
 // redaction and formatting.
 func (r *Registry) Run(ctx context.Context, req Request) (Result, error) {
+	return r.run(ctx, req, false)
+}
+
+// run executes a facade call, optionally labeling owners in outline text.
+func (r *Registry) run(ctx context.Context, req Request, showOwner bool) (Result, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -169,7 +174,7 @@ func (r *Registry) Run(ctx context.Context, req Request) (Result, error) {
 		return Result{Action: action, Diagnostics: diags}, err
 	}
 
-	return assemble(action, op, root, providers, outcomes, diags, limit)
+	return assemble(action, op, root, providers, outcomes, diags, limit, showOwner)
 }
 
 // checkArgs validates action-specific arguments.
@@ -265,7 +270,7 @@ func callProvider(ctx context.Context, p Provider, root, op, action, query, file
 }
 
 // assemble merges provider outcomes into a Result and applies the error matrix.
-func assemble(action, op, root string, providers []Provider, outcomes []callOutcome, selDiags []Diagnostic, limit int) (Result, error) {
+func assemble(action, op, root string, providers []Provider, outcomes []callOutcome, selDiags []Diagnostic, limit int, showOwner bool) (Result, error) {
 	statuses := make([]ProviderStatus, 0, len(outcomes))
 	diagnostics := append([]Diagnostic(nil), selDiags...)
 	var records []Record
@@ -362,7 +367,7 @@ func assemble(action, op, root string, providers []Provider, outcomes []callOutc
 	case "export":
 		return assembleExport(root, statuses, items, providerTrunc, diagnostics, records, providerTruncated, incomplete, reasons, failed)
 	default:
-		return assembleRecords(action, statuses, diagnostics, records, warnings, limit, providerTruncated, incomplete, reasons, failed)
+		return assembleRecords(action, statuses, diagnostics, records, warnings, limit, providerTruncated, incomplete, reasons, failed, showOwner)
 	}
 }
 
@@ -409,7 +414,7 @@ func assembleExport(root string, statuses []ProviderStatus, items [][]Record, pr
 
 // assembleRecords merges record outcomes for the record actions.
 func assembleRecords(action string, statuses []ProviderStatus, diagnostics []Diagnostic, records []Record,
-	warnings []string, limit int, truncated, incomplete bool, reasons []string, failed bool) (Result, error) {
+	warnings []string, limit int, truncated, incomplete bool, reasons []string, failed, showOwner bool) (Result, error) {
 	merged := mergeRecords(records)
 	limitTruncated := len(merged) > limit
 	truncated = truncated || limitTruncated
@@ -428,7 +433,7 @@ func assembleRecords(action string, statuses []ProviderStatus, diagnostics []Dia
 		}
 		return res, newActionError(action, reasons, failed)
 	}
-	text := FormatRecords(action, merged, limit)
+	text := formatRecords(action, merged, limit, showOwner)
 	if limitTruncated {
 		res.Records = merged[:limit]
 	} else {
@@ -563,6 +568,7 @@ type recordKey struct {
 	Line     int
 	Kind     string
 	Name     string
+	Owner    string
 	Language string
 	Provider string
 }
@@ -575,7 +581,7 @@ func mergeRecords(in []Record) []Record {
 	out := make([]Record, 0, len(in))
 	seen := make(map[recordKey]bool, len(in))
 	for _, r := range in {
-		key := recordKey{r.Path, r.Start, r.End, r.Line, r.Kind, r.Name, r.Language, r.Provider}
+		key := recordKey{r.Path, r.Start, r.End, r.Line, r.Kind, r.Name, r.Owner, r.Language, r.Provider}
 		if seen[key] {
 			continue
 		}
@@ -586,7 +592,7 @@ func mergeRecords(in []Record) []Record {
 	return out
 }
 
-// sortRecords orders records deterministically by path, range, kind and name.
+// sortRecords orders records deterministically by path, range, kind, name, owner and provider.
 func sortRecords(recs []Record) {
 	sort.SliceStable(recs, func(i, j int) bool {
 		a, b := recs[i], recs[j]
@@ -607,6 +613,9 @@ func sortRecords(recs []Record) {
 		}
 		if a.Name != b.Name {
 			return a.Name < b.Name
+		}
+		if a.Owner != b.Owner {
+			return a.Owner < b.Owner
 		}
 		return a.Provider < b.Provider
 	})

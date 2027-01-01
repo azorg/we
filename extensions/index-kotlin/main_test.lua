@@ -91,6 +91,7 @@ function Test_Kotlin_Declarations()
   eq(nested[2][3], "Outer", "nested class owner")
   eq(nested[3][2], "run", "nested function name")
   eq(nested[3][3], "Inner", "nested function owner")
+  eq(hooks.normalize_rows(nested)[3].owner, "Inner", "normalized nested function owner")
   eq(nested[4][3], "Outer", "outer function owner")
 end
 
@@ -170,6 +171,19 @@ function Test_Kotlin_RegistryGating()
   eq(type(captured.query), "function", "query handler")
   eq(type(captured.status), "function", "status handler")
   we = saved
+end
+
+-- Comment and string contents must not produce declarations.
+function Test_Kotlin_FalsePositives()
+  local status, rows = hooks.analyze("kotlin", [[// fun hiddenComment() {}
+/* class HiddenBlock */
+fun kept() = """
+class HiddenString
+"""
+]], 100)
+  eq(status, "complete", "status with comments and strings")
+  eq(#rows, 1, "declaration count")
+  eq(rows[1][2], "kept", "real declaration")
 end
 
 -- EOF: "main_test.lua"

@@ -56,6 +56,7 @@ function Test_Bash_LinesAndRows()
   eq(rows[1][4], 1, "first start")
   eq(rows[1][5], 1, "first end")
   local normalized = hooks.normalize_rows(rows)
+  eq(normalized[1].owner, "", "normalized ownerless declaration")
   eq(normalized[1].kind, "func", "normalized kind")
   eq(normalized[1].finish, 1, "normalized end")
   local ok = pcall(hooks.normalize_rows, {{"func", "", "", 1, 1}})
@@ -109,6 +110,26 @@ function Test_Bash_RegistryGating()
   eq(type(captured.query), "function", "query handler")
   eq(type(captured.status), "function", "status handler")
   we = saved
+end
+
+-- An unfinished declaration marks the file partial without losing earlier declarations.
+function Test_Bash_Partial()
+  local status, rows = hooks.analyze("bash", [[kept() { echo ok; }
+unfinished() {
+]], 100)
+  eq(status, "partial", "unfinished declaration status")
+  eq(rows[1][2], "kept", "confirmed declaration")
+end
+
+-- Comment and string contents must not produce declarations.
+function Test_Bash_FalsePositives()
+  local status, rows = hooks.analyze("bash", [[# hiddenComment() { :; }
+printf '%s\n' '
+hiddenString() { :; }
+'
+]], 100)
+  eq(status, "complete", "status with comments and strings")
+  eq(#rows, 0, "declaration count")
 end
 
 -- EOF: "main_test.lua"

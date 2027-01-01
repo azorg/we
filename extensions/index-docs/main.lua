@@ -239,6 +239,7 @@ local function parse_markdown(src, path)
   local total = #lines
   local headings = {}
   local in_fence, fence_char, fence_run = false, nil, 0
+  local in_comment = false
   local i = 1
   while i <= total do
     local line = lines[i]
@@ -246,6 +247,9 @@ local function parse_markdown(src, path)
       if fence_close(line, fence_char, fence_run) then
         in_fence = false
       end
+      i = i + 1
+    elseif in_comment or string.match(line, "^ ? ? ?<!%-%-") then
+      in_comment = string.find(line, "-->", 1, true) == nil
       i = i + 1
     else
       local ch, run = fence_open(line)
@@ -267,7 +271,7 @@ local function parse_markdown(src, path)
       end
     end
   end
-  local status = in_fence and "partial" or "complete"
+  local status = (in_fence or in_comment) and "partial" or "complete"
   local sections = {}
   local stack = {}
   for idx, heading in ipairs(headings) do
@@ -362,7 +366,7 @@ end
 return {
   contract = 1,
   id = "docs",
-  version = 2,
+  version = 3,
   languages = {
     markdown = { extensions = { "md", "markdown", "mdx" }, kinds = { "doc", "section" } },
     txt = { extensions = { "txt" }, kinds = { "doc" } },
@@ -733,6 +737,7 @@ local function to_records(rows)
       ["end"] = row["end"],
       kind = row.kind,
       name = row.name,
+      owner = row.owner ~= "" and row.owner or nil,
       language = row.language,
     }
   end
@@ -751,6 +756,7 @@ local function to_docs(rows)
       ["end"] = row["end"],
       kind = "doc",
       name = row.name,
+      owner = row.owner ~= "" and row.owner or nil,
       language = row.language,
     }
   end

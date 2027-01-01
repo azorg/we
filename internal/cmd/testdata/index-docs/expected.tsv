@@ -1,0 +1,7 @@
+# Columns: path, kind, name, first line, last line (1-based, inclusive).
+# Open is checked separately and must mark the provider partial.
+src/Comments.md	doc	Examples	1	11
+src/Comments.md	section	Examples	1	11
+src/Ordinary.md	doc	Guide	1	5
+src/Ordinary.md	section	Guide	1	5
+src/Ordinary.md	section	Usage	3	5

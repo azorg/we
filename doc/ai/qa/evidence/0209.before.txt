@@ -1,0 +1,50 @@
+Baseline analyzer and facade: e341073b
+$ go test ./internal/cmd -run TestExtIndexProviderPartialAndFalsePositives -count=1
+--- FAIL: TestExtIndexProviderPartialAndFalsePositives (0.14s)
+    --- FAIL: TestExtIndexProviderPartialAndFalsePositives/go (0.01s)
+        ext_index_regressions_test.go:85: outline mismatch
+            want:
+            src/Comments.go	var	text	4	6
+            src/Ordinary.go	func	kept	3	3
+            got:
+            src/Comments.go	var	text	4	4
+            src/Ordinary.go	func	kept	3	3
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.145s
+FAIL
+
+$ go test ./internal/cmd -run TestExtIndexProviderPartialAndFalsePositives/docs -count=1
+--- FAIL: TestExtIndexProviderPartialAndFalsePositives (0.01s)
+    --- FAIL: TestExtIndexProviderPartialAndFalsePositives/docs (0.01s)
+        ext_index_regressions_test.go:85: outline mismatch
+            want:
+            src/Comments.md	doc	Examples	1	11
+            src/Comments.md	section	Examples	1	11
+            src/Ordinary.md	doc	Guide	1	5
+            src/Ordinary.md	section	Guide	1	5
+            src/Ordinary.md	section	Usage	3	5
+            got:
+            src/Comments.md	doc	Examples	1	11
+            src/Comments.md	section	Examples	1	3
+            src/Comments.md	section	HiddenComment	4	11
+            src/Ordinary.md	doc	Guide	1	5
+            src/Ordinary.md	section	Guide	1	5
+            src/Ordinary.md	section	Usage	3	5
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.017s
+FAIL
+
+$ go run ./tools/luatest extensions/index-docs
+PASS main_test.lua: Test_Docs_Classify
+PASS main_test.lua: Test_Docs_SplitLines
+PASS main_test.lua: Test_Docs_Markdown
+PASS main_test.lua: Test_Docs_MDX
+PASS main_test.lua: Test_Docs_TextAndRegistryGating
+FAIL main_test.lua: Test_Docs_CommentAndCodeHeadings: main_test.lua:6: comment with a fence marker: expected complete, got partial
+stack traceback:
+	[G]: in function 'assert'
+	main_test.lua:6: in function 'eq'
+	main_test.lua:166: in main chunk
+	[G]: ?
+luatest: 1 of 6 tests failed
+exit status 1

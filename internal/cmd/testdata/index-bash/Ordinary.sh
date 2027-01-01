@@ -1,0 +1,1 @@
+kept() { echo ok; }

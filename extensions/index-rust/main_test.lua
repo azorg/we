@@ -50,6 +50,7 @@ function Test_Rust_AnalyzeRows()
   eq(rows[1][4], 1, "first start")
   eq(rows[1][5], 1, "first end")
   local normalized = hooks.normalize_rows(rows)
+  eq(normalized[1].owner, rows[1][3], "normalized owner")
   eq(normalized[1].kind, "func", "normalized kind")
   eq(normalized[1].finish, 1, "normalized end")
   local partial = hooks.analyze("rust", "fn kept() {}\nconst VALUE: i32 =", 100)
@@ -115,6 +116,18 @@ function Test_Rust_RegistryGating()
   eq(type(captured.query), "function", "query handler")
   eq(type(captured.status), "function", "status handler")
   we = saved
+end
+
+-- Comment and string contents must not produce declarations.
+function Test_Rust_FalsePositives()
+  local status, rows = hooks.analyze("rust", [[// fn hidden_comment() {}
+const TEXT: &str = r#"
+fn hidden_string() {}
+"#;
+]], 100)
+  eq(status, "complete", "status with comments and strings")
+  eq(#rows, 1, "declaration count")
+  eq(rows[1][2], "TEXT", "real declaration")
 end
 
 -- EOF: "main_test.lua"

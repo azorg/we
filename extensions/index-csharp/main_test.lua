@@ -38,6 +38,7 @@ function Test_CSharp_LinesAndRows()
   eq(rows[1][4], 1, "first start")
   eq(rows[1][5], 1, "first end")
   local normalized = hooks.normalize_rows(rows)
+  eq(normalized[1].owner, rows[1][3], "normalized owner")
   eq(normalized[1].kind, "namespace", "normalized kind")
   eq(normalized[1].finish, 1, "normalized end")
   local ok = pcall(hooks.normalize_rows, {{"func", "", "", 1, 1}})
@@ -114,6 +115,18 @@ function Test_CSharp_RegistryGating()
   eq(type(captured.query), "function", "query handler")
   eq(type(captured.status), "function", "status handler")
   we = saved
+end
+
+-- Comment and string contents must not produce declarations.
+function Test_CSharp_FalsePositives()
+  local status, rows = hooks.analyze("csharp", [[// class HiddenComment {}
+class Visible {
+    string text = "class HiddenString {}";
+}
+]], 100)
+  eq(status, "complete", "status with comments and strings")
+  eq(#rows, 1, "declaration count")
+  eq(rows[1][2], "Visible", "real declaration")
 end
 
 -- EOF: "main_test.lua"

@@ -1,0 +1,4 @@
+# Columns: path, kind, name, first line, last line (1-based, inclusive).
+# Open is checked separately and must mark the provider partial.
+src/Comments.rs	const	TEXT	2	4
+src/Ordinary.rs	func	kept	1	1

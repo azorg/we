@@ -186,6 +186,27 @@ func TestParseReplyDefaults(t *testing.T) {
 	}
 }
 
+// TestParseReplyOwnerValidation rejects invalid explicit owner values.
+func TestParseReplyOwnerValidation(t *testing.T) {
+	decl := goDecl("go-idx")
+	opts := Options{MaxRecordBytes: 8}.withDefaults()
+	for _, tc := range []struct {
+		name, value, want string
+	}{
+		{"empty", `""`, "owner must be a non-empty string"},
+		{"null", `null`, "owner must be a non-empty string"},
+		{"number", `17`, "owner must be a non-empty string"},
+		{"oversized", `"012345678"`, "owner too long"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			raw := json.RawMessage(`{"status":"complete","records":[{"path":"a.go","owner":` + tc.value + `}]}`)
+			if _, err := parseReply(raw, "go-idx", decl, "search", opts); err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("parseReply error = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
 // TestSanitizeRecordRules checks per-record validation rules.
 func TestSanitizeRecordRules(t *testing.T) {
 	decl := goDecl("go-idx")

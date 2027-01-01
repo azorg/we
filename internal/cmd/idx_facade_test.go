@@ -464,6 +464,65 @@ func TestIdxFacadeNoProvider(t *testing.T) {
 	}
 }
 
+// TestIdxFacadeOwner checks the real Go provider through CLI JSON and MCP.
+func TestIdxFacadeOwner(t *testing.T) {
+	_, ws := setupIdxFacadeFixture(t)
+	writeIdxFacadeFile(t, ws, "pkg/util/owners.go", `package util
+
+type Service struct{}
+func (Service) Run() {}
+
+type Worker struct{}
+func (Worker) Run() {}
+`)
+	buildIdxFacade(t, ws)
+	for _, action := range [][]string{{"sym", "Run"}, {"export"}} {
+		args := append(action, "--root", ws, "--json")
+		code, out, errOut := runIdxFacade(t, "", args...)
+		if code != 0 || errOut != "" {
+			t.Fatalf("idx %s: code=%d out=%q err=%q", action[0], code, out, errOut)
+		}
+		var result struct {
+			Records   []map[string]any `json:"records"`
+			Providers []struct {
+				Items []map[string]any `json:"items"`
+			} `json:"providers"`
+		}
+		if err := json.Unmarshal([]byte(out), &result); err != nil {
+			t.Fatal(err)
+		}
+		records := result.Records
+		for _, p := range result.Providers {
+			records = append(records, p.Items...)
+		}
+		owners := map[string]int{}
+		for _, rec := range records {
+			if rec["name"] == "Run" && rec["kind"] == "method" && rec["path"] == "pkg/util/owners.go" {
+				owner, _ := rec["owner"].(string)
+				owners[owner]++
+			} else if rec["name"] == "Helper" || rec["kind"] == "doc" {
+				if _, ok := rec["owner"]; ok {
+					t.Fatalf("idx %s: ownerless record has owner: %v", action[0], rec)
+				}
+			}
+		}
+		if len(owners) != 2 || owners["Service"] != 1 || owners["Worker"] != 1 {
+			t.Fatalf("idx %s: Run owners = %v, want Service and Worker", action[0], owners)
+		}
+	}
+
+	code, out, errOut := runIdxFacade(t, "", "sym", "Run", "--root", ws)
+	if code != 0 || errOut != "" || out != "pkg/util/owners.go:4-4\npkg/util/owners.go:7-7\n" {
+		t.Fatalf("idx sym text: code=%d out=%q err=%q", code, out, errOut)
+	}
+	input := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"symbol","arguments":{"name":"Run"}}}` + "\n"
+	code, out, errOut = runIdxFacade(t, input, "mcp", "--root", ws)
+	if code != 0 || errOut != "" || !strings.Contains(out, `"isError":false`) ||
+		!strings.Contains(out, "Service") || !strings.Contains(out, "Worker") {
+		t.Fatalf("MCP symbol: code=%d out=%q err=%q", code, out, errOut)
+	}
+}
+
 // TestIdxFacadeMCP runs the stdio MCP bridge through the CLI with real
 // providers.
 func TestIdxFacadeMCP(t *testing.T) {

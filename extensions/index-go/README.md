@@ -23,6 +23,7 @@ core of `we` keeps no Go index code.
   directory, name is the declared package name, zero line range so the facade
   prints just the path) and supports a substring filter on the directory or
   package name. `docs` replies with an empty record list.
+  Declaration records include `owner` when the analyzer supplies one.
   `export` returns the provider's stored records ordered by path, start and
   id (up to the requested limit, `truncated` when more exist); derived `refs`
   and `map` views are not part of the snapshot.

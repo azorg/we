@@ -875,6 +875,7 @@ local function to_records(rows)
       line = row.line,
       kind = row.kind,
       name = row.name,
+      owner = row.owner ~= "" and row.owner or nil,
       language = row.language,
     }
   end

@@ -1,0 +1,2 @@
+kept() { echo ok; }
+unfinished() {

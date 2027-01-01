@@ -28,7 +28,7 @@ local META_REPLACE = "INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)"
 
 ---Record column list shared by every structured query.
 ---@type string
-local RECORD_COLUMNS = 'path, start, "end", line, kind, name, language'
+local RECORD_COLUMNS = 'path, start, "end", line, kind, name, owner, language'
 
 ---Cached handle of the private index database for this runtime.
 ---@type table|nil

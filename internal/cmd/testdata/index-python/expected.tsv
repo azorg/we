@@ -1,0 +1,3 @@
+# Columns: path, kind, name, first line, last line (1-based, inclusive).
+# Open is checked separately and must mark the provider partial.
+src/Ordinary.py	func	kept	1	2

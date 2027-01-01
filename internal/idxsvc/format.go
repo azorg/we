@@ -43,6 +43,11 @@ func redactPath(p string) string {
 // deterministically ordered text lines. Empty input yields "no matches" and a
 // cut result ends with the "...[truncated]" marker.
 func FormatRecords(action string, recs []Record, limit int) string {
+	return formatRecords(action, recs, limit, false)
+}
+
+// formatRecords optionally labels owners for MCP without changing CLI text.
+func formatRecords(action string, recs []Record, limit int, showOwner bool) string {
 	if limit <= 0 {
 		limit = DefaultLimit
 	}
@@ -60,7 +65,11 @@ func FormatRecords(action string, recs []Record, limit int) string {
 	}
 	lines := make([]string, 0, len(merged)+1)
 	for _, r := range merged {
-		lines = append(lines, recordLine(action, r))
+		line := recordLine(action, r)
+		if showOwner && r.Owner != "" && (action == "search" || action == "sym" || action == "file") {
+			line += fmt.Sprintf(" owner=%q", r.Owner)
+		}
+		lines = append(lines, line)
 	}
 	if truncated {
 		lines = append(lines, "...[truncated]")

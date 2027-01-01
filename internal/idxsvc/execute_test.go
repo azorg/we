@@ -960,6 +960,85 @@ func TestRunCheckStale(t *testing.T) {
 	}
 }
 
+// TestIdxRecordsExposeOwner checks owner identity, redaction and optional JSON output.
+func TestIdxRecordsExposeOwner(t *testing.T) {
+	p := &fakeProvider{decl: goDecl("go-idx"), reply: map[string]json.RawMessage{
+		"query": json.RawMessage(`{"status":"complete","records":[
+			{"path":"a.go","start":1,"end":1,"kind":"method","name":"run","owner":"Worker"},
+			{"path":"a.go","start":1,"end":1,"kind":"method","name":"run","owner":"Service"},
+			{"path":"a.go","start":1,"end":1,"kind":"method","name":"run","owner":"Service"},
+			{"path":"a.go","start":2,"end":2,"kind":"function","name":"main"},
+			{"path":"a.go","start":3,"end":3,"kind":"method","name":"other","owner":"token=fixture-value"}
+		]}`),
+	}}
+	reg := newTestRegistry(t, p)
+	for _, action := range []string{"search", "export"} {
+		t.Run(action, func(t *testing.T) {
+			res, err := reg.Run(context.Background(), Request{Action: action, Query: "run"})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if len(res.Records) != 4 {
+				t.Fatalf("merged records = %+v, want four", res.Records)
+			}
+			var envelope struct {
+				Records   []map[string]any `json:"records"`
+				Providers []struct {
+					Items []map[string]any `json:"items"`
+				} `json:"providers"`
+			}
+			if err := json.Unmarshal(res.JSON, &envelope); err != nil {
+				t.Fatal(err)
+			}
+			items := envelope.Records
+			if action == "export" {
+				if len(envelope.Providers) != 1 {
+					t.Fatalf("export providers = %+v", envelope.Providers)
+				}
+				items = envelope.Providers[0].Items
+			}
+			owners := map[string]bool{}
+			var omitted, redacted bool
+			for _, item := range items {
+				owner, present := item["owner"]
+				switch item["name"] {
+				case "main":
+					if present {
+						t.Fatalf("ownerless record includes owner: %+v", item)
+					}
+					omitted = true
+				case "other":
+					if owner != "token=[redacted]" {
+						t.Fatalf("redacted owner = %q", owner)
+					}
+					redacted = true
+				case "run":
+					if name, ok := owner.(string); ok {
+						owners[name] = true
+					}
+				}
+			}
+			if !omitted || !redacted {
+				t.Fatalf("missing ownerless or redacted record: %+v", items)
+			}
+			if len(owners) != 2 || !owners["Service"] || !owners["Worker"] {
+				t.Fatalf("owners = %v, want Service and Worker", owners)
+			}
+		})
+	}
+
+	res, err := reg.Run(context.Background(), Request{Action: "sym", Query: "run", Limit: 1})
+	if err != nil || !res.Truncated || len(res.Records) != 1 || !strings.Contains(string(res.JSON), `"owner":"Service"`) {
+		t.Fatalf("limited result = %s, truncated=%t, err=%v", res.JSON, res.Truncated, err)
+	}
+	text, isErr := callMCPTool(context.Background(), reg, "symbol", json.RawMessage(`{"name":"run"}`))
+	if isErr || !strings.Contains(text, `a.go:1-1 owner="Service"`) ||
+		!strings.Contains(text, `a.go:1-1 owner="Worker"`) || !strings.Contains(text, `owner="token=[redacted]"`) ||
+		strings.Contains(text, "fixture-value") || strings.Contains(text, "a.go:2-2 owner=") {
+		t.Fatalf("MCP owner output = %q, isError=%t", text, isErr)
+	}
+}
+
 // TestRunExport checks the export snapshot document.
 func TestRunExport(t *testing.T) {
 	p := &fakeProvider{

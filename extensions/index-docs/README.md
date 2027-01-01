@@ -22,6 +22,7 @@ extension, so the core of `we` keeps no Markdown, TXT or man index code.
   reads the current text of each indexed file and matches the query literally
   on every line. The provider has no declarations or packages, so `sym` and
   `map` reply with an empty record list.
+  Document and section records have no `owner`.
   `export` returns the provider's stored records ordered by path, start and
   id (up to the requested limit, `truncated` when more exist); derived `refs`
   and `map` views are not part of the snapshot.
@@ -36,14 +37,15 @@ Markdown files produce one document entry covering lines `1..total` with the
 first heading title (or the basename when there is no heading) and one section
 record per heading. ATX headings (`#` to `######`, up to three leading spaces,
 optional closing hashes) and setext headings (`===` and `---` underlines) are
-recognized outside fenced code blocks; a fence is closed only by a marker of
-the same character and at least the same length. A section starts at its
+recognized outside fenced code blocks and HTML comment blocks. A fence is
+closed only by a marker of the same character and at least the same length.
+A section starts at its
 heading line and ends on the line before the next heading of the same or a
 higher level, or on the last line. MDX uses the same heading and code fence
 rules; the analyzer does not parse or validate JSX. TXT and man files produce a single document
 entry whose title is the first non-empty line truncated to 120 characters
-(falling back to the basename). An unclosed Markdown code fence marks the
-file `partial`.
+(falling back to the basename). An unclosed Markdown code fence or HTML
+comment block marks the file `partial`.
 
 ## Storage and atomic publication
 

@@ -150,4 +150,28 @@ function Test_Docs_TextAndRegistryGating()
   we = saved
 end
 
+-- HTML comment blocks and inline code must not be confused with headings.
+function Test_Docs_CommentAndCodeHeadings()
+  local status, rows = hooks.analyze("markdown", [[# Visible
+
+<!--
+# HiddenComment
+```
+-->
+
+`# HiddenString`
+
+## Next
+]], 100, "comments.md")
+  eq(status, "complete", "comment with a fence marker")
+  eq(#rows, 3, "document and visible headings")
+  eq(rows[2].name, "Visible", "first heading")
+  eq(rows[3].name, "Next", "heading after comment")
+
+  local partial, confirmed = hooks.analyze("markdown", "# Kept\n\n<!--\n# Hidden\n", 100, "open.md")
+  eq(partial, "partial", "unclosed comment")
+  eq(#confirmed, 2, "document and visible heading")
+  eq(confirmed[2].name, "Kept", "confirmed heading")
+end
+
 -- EOF: "main_test.lua"
