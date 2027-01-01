@@ -1,0 +1,166 @@
+// File: "session.go.in"
+
+package main
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"sync"
+
+	lua "github.com/yuin/gopher-lua"
+)
+
+type entry struct {
+	digest [sha256.Size]byte
+	rows   []record
+}
+
+type counts struct {
+	Files  int `json:"files"`
+	Bytes  int `json:"bytes"`
+	Parsed int `json:"parsed"`
+}
+
+type groupState struct {
+	files map[string]entry
+	names catalog
+}
+
+func discover() (map[string][]string, error) {
+	langs := map[string]string{".go": "go", ".lua": "lua", ".c": "c", ".rs": "rust"}
+	groups := make(map[string][]string)
+	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return nil
+		}
+		lang, ok := langs[filepath.Ext(path)]
+		if !ok || !d.Type().IsRegular() {
+			return fmt.Errorf("unexpected fixture entry: %s", path)
+		}
+		groups[lang] = append(groups[lang], filepath.ToSlash(path))
+		return nil
+	})
+	return groups, err
+}
+
+func refresh(paths []string, lang, provider string, prior groupState, memo bool) (groupState, counts, error) {
+	next := groupState{files: make(map[string]entry, len(paths))}
+	stats := counts{Files: len(paths)}
+	var vm *lua.LState
+	var fn lua.LValue
+	for _, path := range paths {
+		data, err := os.ReadFile(filepath.FromSlash(path))
+		if err != nil {
+			return groupState{}, counts{}, err
+		}
+		stats.Bytes += len(data)
+		var digest [sha256.Size]byte
+		if memo {
+			digest = sha256.Sum256(data)
+			if old, ok := prior.files[path]; ok && old.digest == digest {
+				next.files[path] = old
+				continue
+			}
+		}
+		if vm == nil {
+			vm, fn, err = prepareAnalyzer(lang, provider)
+			if err != nil {
+				return groupState{}, counts{}, err
+			}
+			defer vm.Close()
+		}
+		parsed, err := parseSource(vm, fn, lang, string(data))
+		if err != nil {
+			return groupState{}, counts{}, err
+		}
+		if parsed.Status != "complete" {
+			return groupState{}, counts{}, fmt.Errorf("incomplete analyzer result for %s", path)
+		}
+		stats.Parsed++
+		f := entry{digest: digest, rows: make([]record, 0, len(parsed.Rows))}
+		for _, row := range parsed.Rows {
+			f.rows = append(f.rows, record{Path: path, Language: lang, Kind: string(row[0].(lua.LString)),
+				Name: string(row[1].(lua.LString)), Owner: string(row[2].(lua.LString)), Start: row[3].(int), End: row[4].(int)})
+		}
+		next.files[path] = f
+	}
+	if stats.Parsed == 0 && len(paths) == len(prior.files) {
+		return prior, stats, nil
+	}
+	next.names = make(catalog)
+	for _, path := range paths {
+		for _, r := range next.files[path].rows {
+			next.names[r.Name] = append(next.names[r.Name], r)
+		}
+	}
+	return next, stats, nil
+}
+
+func run() error {
+	if len(os.Args) != 3 || (os.Args[1] != "scan" && os.Args[1] != "memo") {
+		return fmt.Errorf("usage: session scan|memo PROVIDERS_JSON")
+	}
+	var providers map[string]string
+	if err := json.Unmarshal([]byte(mustRead(os.Args[2])), &providers); err != nil {
+		return err
+	}
+	langs := []string{"go", "lua", "c", "rust"}
+	memo := os.Args[1] == "memo"
+	states := make([]groupState, len(langs))
+	encoder := json.NewEncoder(os.Stdout)
+	scanner := bufio.NewScanner(os.Stdin)
+	for scanner.Scan() {
+		paths, err := discover()
+		if err != nil {
+			return err
+		}
+		var wg sync.WaitGroup
+		errs := make([]error, len(langs))
+		stats := make([]counts, len(langs))
+		for i, lang := range langs {
+			wg.Go(func() {
+				states[i], stats[i], errs[i] = refresh(paths[lang], lang, providers[lang], states[i], memo)
+			})
+		}
+		wg.Wait()
+		totals := counts{}
+		names := make([]catalog, len(langs))
+		for i, err := range errs {
+			if err != nil {
+				return err
+			}
+			totals.Files += stats[i].Files
+			totals.Bytes += stats[i].Bytes
+			totals.Parsed += stats[i].Parsed
+			names[i] = states[i].names
+			if !memo {
+				states[i] = groupState{}
+			}
+		}
+		out := struct {
+			Records []record `json:"records"`
+			Counts  counts   `json:"counts"`
+		}{lookup(names, scanner.Text()), totals}
+		if err := encoder.Encode(out); err != nil {
+			return err
+		}
+	}
+	return scanner.Err()
+}
+
+func main() {
+	if err := run(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// EOF: "session.go.in"

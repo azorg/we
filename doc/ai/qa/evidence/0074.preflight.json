@@ -1,0 +1,99 @@
+{
+  "agent_attempts": 0,
+  "budgets": {
+    "answer_bytes": 4096,
+    "citation_lines": 18,
+    "reply_bytes_each": 3600,
+    "reply_bytes_total": 12000,
+    "source_lines_each": 48,
+    "source_lines_total": 180,
+    "tool_calls": 18,
+    "wall_seconds": 120
+  },
+  "fields": 41,
+  "freeze_sha256": "3e1b57e5fe6016bb62a16f1add489553409284c3f66ad45e7a6771ddf13c9d0d",
+  "linux_release": "7.3.11",
+  "live_budget_and_isolation": "not exercised",
+  "model_calls": 0,
+  "navigation_arms_run": 0,
+  "negative_controls_rejected": 72,
+  "phase": "offline preflight",
+  "positive_controls_passed": 8,
+  "study": "RS-0074",
+  "tasks": [
+    {
+      "anchor_files": 3,
+      "anchor_lines": 9,
+      "fields": 6,
+      "files": 5,
+      "id": "go-menu",
+      "negative_controls": 9,
+      "source_lines": 1647
+    },
+    {
+      "anchor_files": 3,
+      "anchor_lines": 9,
+      "fields": 5,
+      "files": 6,
+      "id": "go-sourcebox",
+      "negative_controls": 9,
+      "source_lines": 1499
+    },
+    {
+      "anchor_files": 4,
+      "anchor_lines": 19,
+      "fields": 6,
+      "files": 4,
+      "id": "lua-todo",
+      "negative_controls": 9,
+      "source_lines": 897
+    },
+    {
+      "anchor_files": 3,
+      "anchor_lines": 12,
+      "fields": 5,
+      "files": 4,
+      "id": "lua-fence",
+      "negative_controls": 9,
+      "source_lines": 1552
+    },
+    {
+      "anchor_files": 2,
+      "anchor_lines": 16,
+      "fields": 5,
+      "files": 3,
+      "id": "c-argv",
+      "negative_controls": 9,
+      "source_lines": 979
+    },
+    {
+      "anchor_files": 2,
+      "anchor_lines": 7,
+      "fields": 4,
+      "files": 3,
+      "id": "c-linear",
+      "negative_controls": 9,
+      "source_lines": 596
+    },
+    {
+      "anchor_files": 2,
+      "anchor_lines": 18,
+      "fields": 5,
+      "files": 3,
+      "id": "rust-delay",
+      "negative_controls": 9,
+      "source_lines": 1788
+    },
+    {
+      "anchor_files": 2,
+      "anchor_lines": 8,
+      "fields": 5,
+      "files": 3,
+      "id": "rust-casts",
+      "negative_controls": 9,
+      "source_lines": 1551
+    }
+  ],
+  "unique_source_files_verified": 31,
+  "we_revision": "77d6284e40a823a513f8f9f969394a8dfe648328"
+}

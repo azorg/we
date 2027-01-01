@@ -1,0 +1,97 @@
+{
+  "schema": 1,
+  "method": "Manual review of numbered source, independent of all navigation arms. A citation may enclose any accepted anchor from the same file, up to the shared citation limit. Whitespace differences in string values are immaterial; no substring or keyword matching.",
+  "controls": {
+    "go-menu": [
+      {"field":"code_calls_submit","kind":"value","replacement":false},
+      {"field":"code_calls_submit","kind":"citation","replacement":{"path":"pkg/menu/session.go","start":357,"end":359}}
+    ],
+    "go-sourcebox": [
+      {"field":"body_floor","kind":"value","replacement":4},
+      {"field":"delegated_reader","kind":"citation","replacement":{"path":"pkg/mermaid/width.go","start":22,"end":24}}
+    ],
+    "lua-todo": [
+      {"field":"missing_change","kind":"value","replacement":"default"},
+      {"field":"missing_change","kind":"citation","replacement":{"path":"extensions/todo/doc.lua","start":43,"end":46}}
+    ],
+    "lua-fence": [
+      {"field":"status","kind":"value","replacement":"complete"},
+      {"field":"status","kind":"citation","replacement":{"path":"extensions/index-docs/doc.lua","start":47,"end":49}}
+    ],
+    "c-argv": [
+      {"field":"argc","kind":"value","replacement":1},
+      {"field":"header","kind":"citation","replacement":{"path":"lib/argv_split.c","start":95,"end":95}}
+    ],
+    "c-linear": [
+      {"field":"at_five","kind":"value","replacement":60},
+      {"field":"on_miss","kind":"citation","replacement":{"path":"lib/linear_ranges.c","start":90,"end":91}}
+    ],
+    "rust-delay": [
+      {"field":"negative_us","kind":"value","replacement":0},
+      {"field":"rounder","kind":"citation","replacement":{"path":"rust/kernel/time/delay.rs","start":47,"end":47}}
+    ],
+    "rust-casts": [
+      {"field":"cfg","kind":"value","replacement":"CONFIG_64BIT"},
+      {"field":"cfg","kind":"citation","replacement":{"path":"rust/kernel/num/casts.rs","start":285,"end":289}}
+    ]
+  },
+  "keys": {
+    "go-menu": {
+      "preferred": {"value":"ArgActioner","anchors":[["pkg/menu/session.go",370,370]],"why":"The assertion precedes the legacy Actioner branch."},
+      "args_nil": {"value":true,"anchors":[["pkg/menu/session.go",371,371]],"why":"The second argument is literal nil."},
+      "signature": {"value":"RunActionArgs(path string, args []string) (string, error)","anchors":[["pkg/menu/source.go",54,54]],"why":"This is the interface method, not the fake implementation."},
+      "test": {"value":"TestSessionOperationFormAndDispatch","anchors":[["pkg/menu/menu_test.go",469,469]],"why":"The enclosing test starts at 443; its assertion rejects non-nil args, legacy calls and writes."},
+      "doc_says_submit": {"value":false,"anchors":[["pkg/menu/session.go",358,359]],"why":"The Enter comment directs the caller to Submit instead."},
+      "code_calls_submit": {"value":true,"anchors":[["pkg/menu/session.go",365,367]],"why":"Actual editing branch returns s.Submit()."}
+    },
+    "go-sourcebox": {
+      "body_floor": {"value":8,"anchors":[["pkg/mermaid/sourcebox.go",67,68]],"why":"The positive-width branch floors maxWidth minus padding at 8."},
+      "tab_stop": {"value":4,"anchors":[["pkg/mermaid/sourcebox.go",18,20]],"why":"The number of spaces is 4 minus col modulo 4."},
+      "cluster_reader": {"value":"textwidth.Next","anchors":[["pkg/mermaid/width.go",23,23]],"why":"nextCluster delegates segmentation and initial width to the shared entry."},
+      "explicit_emoji_cells": {"value":2,"anchors":[["pkg/mermaid/width.go",28,29]],"why":"The U+FE0F case overrides the measured width."},
+      "delegated_reader": {"value":"linewrap.Next","anchors":[["pkg/textwidth/width.go",165,165]],"why":"The shared entry itself is a wrapper, not Mermaid's nextCluster."}
+    },
+    "lua-todo": {
+      "declared": {"value":true,"anchors":[["extensions/todo/manifest.yaml",15,15]],"why":"The hook is in the manifest, not just in register()."},
+      "doc_missing_key": {"value":"todos:default","anchors":[["extensions/todo/doc.lua",44,45]],"why":"The question asks what the overview advertises, not what event() does."},
+      "missing_change": {"value":"keep","anchors":[["extensions/todo/main.lua",130,139]],"why":"An absent ID takes the supplied fallback, which event passes as active_session at 480."},
+      "blank_change": {"value":"default","anchors":[["extensions/todo/main.lua",132,135]],"why":"Whitespace is trimmed (89–96); empty explicitly selects DEFAULT_SESSION."},
+      "refreshes": {"value":true,"anchors":[["extensions/todo/main.lua",479,481]],"why":"The branch calls update_widget(load_items(active_session))."},
+      "test": {"value":"Test_Todo_SessionInfoChanged","anchors":[["extensions/todo/main_test.lua",123,125]],"why":"The enclosing test starts at 115 and checks both restored content and the widget."}
+    },
+    "lua-fence": {
+      "doc_minimum": {"value":true,"anchors":[["extensions/index-docs/doc.lua",42,42]],"why":"The overview requires the same delimiter and at least the opener length."},
+      "closes": {"value":false,"anchors":[["extensions/index-docs/main.lua",165,167]],"why":"Three is less than the stored run of four."},
+      "records_hidden": {"value":false,"anchors":[["extensions/index-docs/main.lua",246,250]],"why":"Still in the fence branch; heading parsing in the alternate branch never runs for this line."},
+      "status": {"value":"partial","anchors":[["extensions/index-docs/main.lua",274,274]],"why":"in_fence is still set at EOF."},
+      "test": {"value":"Test_Docs_Markdown","anchors":[["extensions/index-docs/main_test.lua",83,84]],"why":"The enclosing test starts at 47; the partial assertion is near a heading-range test, not at the function signature."}
+    },
+    "c-argv": {
+      "header": {"value":"include/linux/string.h","anchors":[["include/linux/string.h",310,311]],"why":"Both declarations are here; the exported implementations are elsewhere."},
+      "argc": {"value":2,"anchors":[["lib/argv_split.c",17,24]],"why":"Only isspace separates runs; a quote is an ordinary non-space character."},
+      "extra_slots": {"value":2,"anchors":[["lib/argv_split.c",72,72]],"why":"Allocation counts the hidden owner and the trailing NULL beyond argc."},
+      "hidden_owner": {"value":true,"anchors":[["lib/argv_split.c",78,79]],"why":"The code stores argv_str before advancing the pointer returned at 93."},
+      "free_order": {"value":["buffer","vector"],"anchors":[["lib/argv_split.c",37,39]],"why":"argv-- recovers the base, frees the stored buffer, then frees that base."}
+    },
+    "c-linear": {
+      "callee": {"value":"linear_range_get_value","anchors":[["lib/linear_ranges.c",116,118]],"why":"Return within the loop selects the first inclusive interval."},
+      "on_miss": {"value":"-EINVAL","anchors":[["lib/linear_ranges.c",120,120]],"why":"The post-loop return belongs to the array variant, not its single-range callee."},
+      "at_five": {"value":40,"anchors":[["lib/linear_ranges.c",93,93]],"why":"10 + (5 - 2) * 10 = 40."},
+      "test": {"value":"range_test_get_value","anchors":[["lib/tests/test_linear_ranges.c",131,132]],"why":"The enclosing function starts at 114; sel is left at the last selector by the second loop."}
+    },
+    "rust-delay": {
+      "module": {"value":"delay","anchors":[["rust/kernel/time.rs",30,30]],"why":"The parent declares the public module."},
+      "negative_us": {"value":2147483647,"anchors":[["rust/kernel/time/delay.rs",33,40]],"why":"A negative Delta is outside the zero-to-max range and replaced with Delta::from_micros(i32::MAX as i64)."},
+      "binding": {"value":"bindings::fsleep","anchors":[["rust/kernel/time/delay.rs",47,47]],"why":"This is the FFI call, not the wrapper or its busy wait sibling."},
+      "rounder": {"value":"Delta::as_micros_ceil","anchors":[["rust/kernel/time.rs",493,493]],"why":"The implementation is under impl Delta at 426; #[inline] is not the definition."},
+      "n1001_us": {"value":2,"anchors":[["rust/kernel/time.rs",500,506]],"why":"On 64 bit, (1001 - 1) / 1000 + 1 = 2."}
+    },
+    "rust-casts": {
+      "module": {"value":"casts","anchors":[["rust/kernel/num.rs",8,8]],"why":"The module is declared by num, not just named in an example."},
+      "owner": {"value":"arch","anchors":[["rust/kernel/num/casts.rs",243,243]],"why":"This nested module encloses both the blanket and concrete implementation."},
+      "cfg": {"value":"not(CONFIG_64BIT)","anchors":[["rust/kernel/num/casts.rs",291,292]],"why":"The concrete impl is 32-bit only; the helper has its own attribute at 285."},
+      "delegate": {"value":"usize_as_u32","anchors":[["rust/kernel/num/casts.rs",294,295]],"why":"The concrete trait implementation delegates to the identically gated const helper."},
+      "blanket": {"value":"T::from_safe_cast_arch","anchors":[["rust/kernel/num/casts.rs",264,265]],"why":"The architecture-specific blanket impl differs from the top-level one on 175–183."}
+    }
+  }
+}

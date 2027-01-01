@@ -1,0 +1,9705 @@
+{
+  "study": "RS-0073 B/C/D session mini-pilot",
+  "revision": "77d6284e40a823a513f8f9f969394a8dfe648328",
+  "protocol": {
+    "revision": "77d6284e40a823a513f8f9f969394a8dfe648328",
+    "rs0071_cross_sha256": "1d4dda6ab9dc782858b70c96aa9301ebfc7551939c3b756d5a890cff567e35e0",
+    "blocks": 3,
+    "prefix_lengths": [
+      1,
+      5,
+      10,
+      25,
+      50,
+      100
+    ],
+    "profiles": {
+      "repeat": [
+        "Close"
+      ],
+      "cross": [
+        "Close",
+        "emit",
+        "advance",
+        "libperf_print",
+        "init",
+        "register",
+        "libperf_prin",
+        "Rs0071DoesNotExist"
+      ]
+    },
+    "mutation": {
+      "source": "tools/lib/perf/tests/test-cpumap.c",
+      "peer": "tools/lib/perf/tests/test-threadmap.c",
+      "added": "added/test-session.c",
+      "renamed": "renamed/test-session.c",
+      "old": "libperf_print",
+      "new": "libperf_probe",
+      "row": [
+        "c",
+        "func",
+        "",
+        8,
+        12
+      ]
+    }
+  },
+  "hashes": {
+    "session.py": "1ab6c7ec9bcdf95b73a1b46b3aaa5e748d24df6d76a0808aeb7a7f904f4586b3",
+    "session.go.in": "c75e3efc7b832b0d01e8ea98da22a5df0e0959e5aa4f984ed8a57831e5811591",
+    "session.json": "96d06c59049650154e6451ab58b58c87b94ed4f5adc2843039bf73e9ebccbac1",
+    "cross.py": "239a3e31f30cb74701c25d3aaaa5a4cc6e4fea7e67755c28ffbbc0b5edb5c804",
+    "cross.go.in": "26cad0941f440c9a9afe94d83014830eac0f06193e74e5562ea89384fc788b6d",
+    "cross.json": "1d4dda6ab9dc782858b70c96aa9301ebfc7551939c3b756d5a890cff567e35e0",
+    "outline.go.in": "c06393a5de7d730fa21833bf1375ba10c2119d29fe67b8453cd087fef739c77b",
+    "run.py": "b80f50176223653170a480066d85c53ef04698751025de9f8db45547a1da525f",
+    "we": "3628bf8d004a846d83ee271241e3850be58ba389029dd95daf75760af942d0dc",
+    "session-worker": "d2ecf58ecf806eca0f64aa555a91dc8db6f348cd9166819c277e2940d3fec44a"
+  },
+  "source": {
+    "pkg/mcp/client.go": {
+      "language": "go",
+      "bytes": 6625,
+      "sha256": "51457a6abc241ff94885ce730e555f6f2b821091ec78d1e6983af2832823e6b7"
+    },
+    "pkg/mcp/config.go": {
+      "language": "go",
+      "bytes": 4906,
+      "sha256": "2040f9b467297f7bad014af3e3d6fa8d740c077f1af9092df184483ccec052e9"
+    },
+    "pkg/mcp/hash.go": {
+      "language": "go",
+      "bytes": 1052,
+      "sha256": "b0ae423d02483d0d74153e6ee0f96ab50c6a65f2721109a42b25cf89975115c0"
+    },
+    "pkg/mcp/http.go": {
+      "language": "go",
+      "bytes": 10479,
+      "sha256": "99c43725cb3682694dc3f37a10b7d04bfe4cfda1819921750286ff3ec4b3dfc0"
+    },
+    "pkg/mcp/interface.go": {
+      "language": "go",
+      "bytes": 4068,
+      "sha256": "ef56004538fd6eec5a8db600e7da6df7fde4682b024b02e6c620c0bd88a718bc"
+    },
+    "pkg/mcp/oauth.go": {
+      "language": "go",
+      "bytes": 9222,
+      "sha256": "794e8852bfa860ad8237989e51d2d007de157d07278f39778e37f3640763cb3b"
+    },
+    "pkg/mcp/resolve.go": {
+      "language": "go",
+      "bytes": 1743,
+      "sha256": "402dc8ac1ebc51c5740b75d48f6d5911684db56b937a71e52c828b32b4b66640"
+    },
+    "pkg/markdown/math.go": {
+      "language": "go",
+      "bytes": 12360,
+      "sha256": "95c5a1496204caaeeff67adb376f41c342d3f1fbd9a0b77e936a373193150fb0"
+    },
+    "pkg/markdown/wrap.go": {
+      "language": "go",
+      "bytes": 254,
+      "sha256": "64c536631d8c098dc9a0f64da6cbfcb795df253cb67ec8b0ed026d2878e95a11"
+    },
+    "extensions/beep/main.lua": {
+      "language": "lua",
+      "bytes": 11237,
+      "sha256": "9df7b92cd211cc87170f9b4686c50ac648134c13ad495d0602b8d7db0ed0bfe6"
+    },
+    "extensions/conformance/main.lua": {
+      "language": "lua",
+      "bytes": 5957,
+      "sha256": "445c4662c163f7fc16d8ee565c5e0631841d8250e9666b3e56f26be5bbd1bcf2"
+    },
+    "extensions/index-go/main.lua": {
+      "language": "lua",
+      "bytes": 41041,
+      "sha256": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223"
+    },
+    "extensions/index-c-family/main.lua": {
+      "language": "lua",
+      "bytes": 90301,
+      "sha256": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9"
+    },
+    "extensions/index-lua/main.lua": {
+      "language": "lua",
+      "bytes": 30873,
+      "sha256": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71"
+    },
+    "extensions/index-rust/main.lua": {
+      "language": "lua",
+      "bytes": 34666,
+      "sha256": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b"
+    },
+    "tools/lib/perf/tests/test-threadmap.c": {
+      "language": "c",
+      "bytes": 1595,
+      "sha256": "71922a9365a5d1ccc7d6f6caa6c30dcdba534a571a7b2681e1f879e6e9e7b77e"
+    },
+    "tools/lib/perf/tests/test-cpumap.c": {
+      "language": "c",
+      "bytes": 795,
+      "sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc"
+    },
+    "samples/rust/rust_minimal.rs": {
+      "language": "rust",
+      "bytes": 1421,
+      "sha256": "d3dbcabad7ba6453e3977e72642b317b4d8b4546bb2d43a9cd3c88b069daee90"
+    },
+    "samples/rust/rust_driver_faux.rs": {
+      "language": "rust",
+      "bytes": 704,
+      "sha256": "0f93d6ef9a4fdc837911c5d4e2c6424c8bb1c5a24ad44860e8579488f18d19f7"
+    }
+  },
+  "providers": {
+    "go": {
+      "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+      "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+      "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+    },
+    "lua": {
+      "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+      "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "c-family": {
+      "manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+      "main.lua": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "rust": {
+      "manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+      "main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    }
+  },
+  "go": "go version go1.27.5 linux/amd64",
+  "gopher_lua": "v1.1.2",
+  "compile_ms": {
+    "B": 418.283,
+    "CD": 156.715
+  },
+  "linux_release": "7.3.11",
+  "platform": [
+    "Linux",
+    "x86_64"
+  ],
+  "python": "3.13.5",
+  "utc": "2027-01-01T22:24:39+00:00",
+  "status": "equivalent",
+  "sessions": [
+    {
+      "block": 1,
+      "profile": "repeat",
+      "build": {
+        "ms": 191.317,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "samples": [
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.574,
+            "C": 165.024,
+            "D": 175.497
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.386,
+            "D": 0.573,
+            "B": 26.431
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.561,
+            "B": 27.556,
+            "C": 170.881
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.607,
+            "C": 170.689,
+            "D": 0.562
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 169.107,
+            "D": 0.931,
+            "B": 27.716
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.581,
+            "B": 28.633,
+            "C": 182.425
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.864,
+            "C": 185.727,
+            "D": 0.568
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 178.817,
+            "D": 0.498,
+            "B": 29.12
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.575,
+            "B": 29.074,
+            "C": 196.161
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.869,
+            "C": 193.47,
+            "D": 0.569
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 181.21,
+            "D": 0.699,
+            "B": 32.822
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.612,
+            "B": 31.853,
+            "C": 182.64
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.068,
+            "C": 172.382,
+            "D": 0.549
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.079,
+            "D": 0.508,
+            "B": 26.533
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.564,
+            "B": 26.917,
+            "C": 171.137
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.484,
+            "C": 173.689,
+            "D": 0.813
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 166.726,
+            "D": 0.536,
+            "B": 27.549
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.589,
+            "B": 27.281,
+            "C": 172.638
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.688,
+            "C": 171.166,
+            "D": 0.642
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.288,
+            "D": 0.538,
+            "B": 26.583
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.758,
+            "B": 28.402,
+            "C": 170.73
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.513,
+            "C": 170.862,
+            "D": 0.495
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 169.255,
+            "D": 0.58,
+            "B": 26.331
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.572,
+            "B": 27.078,
+            "C": 171.953
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.185,
+            "C": 171.471,
+            "D": 0.574
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.58,
+            "D": 0.608,
+            "B": 27.864
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.798,
+            "B": 27.444,
+            "C": 172.815
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 24.791,
+            "C": 170.994,
+            "D": 0.541
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.509,
+            "D": 0.648,
+            "B": 28.393
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.564,
+            "B": 27.942,
+            "C": 175.609
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.89,
+            "C": 171.99,
+            "D": 0.665
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.379,
+            "D": 0.631,
+            "B": 27.877
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.541,
+            "B": 28.555,
+            "C": 176.313
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.93,
+            "C": 174.146,
+            "D": 0.557
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.08,
+            "D": 0.553,
+            "B": 27.738
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.553,
+            "B": 29.466,
+            "C": 173.548
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.643,
+            "C": 174.697,
+            "D": 0.627
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.94,
+            "D": 0.725,
+            "B": 28.09
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.571,
+            "B": 27.678,
+            "C": 174.464
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.437,
+            "C": 173.667,
+            "D": 0.552
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.524,
+            "D": 0.578,
+            "B": 27.314
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.546,
+            "B": 27.968,
+            "C": 172.48
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.146,
+            "C": 171.963,
+            "D": 0.816
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.159,
+            "D": 0.563,
+            "B": 27.222
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.574,
+            "B": 28.484,
+            "C": 173.126
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.846,
+            "C": 173.66,
+            "D": 0.551
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.138,
+            "D": 0.533,
+            "B": 27.207
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.525,
+            "B": 28.32,
+            "C": 174.671
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.872,
+            "C": 173.418,
+            "D": 0.908
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.947,
+            "D": 0.59,
+            "B": 26.357
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.608,
+            "B": 27.773,
+            "C": 173.981
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.411,
+            "C": 173.604,
+            "D": 0.586
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.73,
+            "D": 0.604,
+            "B": 27.026
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.504,
+            "B": 30.612,
+            "C": 174.421
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.316,
+            "C": 184.331,
+            "D": 0.581
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 182.426,
+            "D": 0.709,
+            "B": 29.861
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.564,
+            "B": 29.83,
+            "C": 184.752
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.969,
+            "C": 183.652,
+            "D": 0.643
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 184.952,
+            "D": 0.637,
+            "B": 32.672
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.642,
+            "B": 31.961,
+            "C": 184.234
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.025,
+            "C": 180.673,
+            "D": 0.836
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.031,
+            "D": 0.573,
+            "B": 28.325
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.601,
+            "B": 28.994,
+            "C": 172.154
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.046,
+            "C": 175.178,
+            "D": 0.721
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.835,
+            "D": 0.583,
+            "B": 26.313
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.671,
+            "B": 28.546,
+            "C": 174.85
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.832,
+            "C": 175.468,
+            "D": 0.586
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.802,
+            "D": 0.553,
+            "B": 27.028
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.536,
+            "B": 27.067,
+            "C": 174.641
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.382,
+            "C": 176.436,
+            "D": 0.463
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.939,
+            "D": 0.541,
+            "B": 26.761
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.8,
+            "B": 28.26,
+            "C": 171.454
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.758,
+            "C": 183.801,
+            "D": 0.616
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.023,
+            "D": 0.516,
+            "B": 27.477
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.643,
+            "B": 28.372,
+            "C": 174.233
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.268,
+            "C": 172.505,
+            "D": 0.58
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 185.293,
+            "D": 0.554,
+            "B": 27.37
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.813,
+            "B": 26.173,
+            "C": 172.898
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.572,
+            "C": 175.855,
+            "D": 0.608
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.591,
+            "D": 0.579,
+            "B": 28.023
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.563,
+            "B": 27.723,
+            "C": 171.904
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.353,
+            "C": 179.157,
+            "D": 0.573
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.753,
+            "D": 0.835,
+            "B": 27.198
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.573,
+            "B": 26.532,
+            "C": 173.986
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.628,
+            "C": 176.602,
+            "D": 0.552
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.996,
+            "D": 0.595,
+            "B": 27.029
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.533,
+            "B": 28.734,
+            "C": 192.342
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.088,
+            "C": 173.878,
+            "D": 0.586
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.382,
+            "D": 0.621,
+            "B": 26.84
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.575,
+            "B": 29.746,
+            "C": 173.816
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.332,
+            "C": 173.026,
+            "D": 0.588
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.205,
+            "D": 0.573,
+            "B": 25.972
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.565,
+            "B": 27.834,
+            "C": 175.907
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.51,
+            "C": 171.859,
+            "D": 0.585
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.211,
+            "D": 0.557,
+            "B": 26.485
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.801,
+            "B": 27.763,
+            "C": 177.648
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.738,
+            "C": 172.472,
+            "D": 0.524
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.195,
+            "D": 0.579,
+            "B": 27.802
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.557,
+            "B": 27.297,
+            "C": 192.446
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.332,
+            "C": 174.257,
+            "D": 0.523
+          }
+        }
+      ],
+      "final_check": {
+        "ms": 27.038,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "peak_worker_rss_kib": {
+        "C": 21180,
+        "D": 21136
+      }
+    },
+    {
+      "block": 1,
+      "profile": "cross",
+      "build": {
+        "ms": 202.68,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "samples": [
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.025,
+            "C": 174.913,
+            "D": 178.314
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 192.736,
+            "D": 0.469,
+            "B": 30.309
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.652,
+            "B": 29.833,
+            "C": 186.44
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.503,
+            "C": 183.204,
+            "D": 0.722
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 182.398,
+            "D": 0.863,
+            "B": 29.489
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.639,
+            "B": 29.17,
+            "C": 183.834
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.924,
+            "C": 184.607,
+            "D": 0.579
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.83,
+            "D": 0.623,
+            "B": 26.184
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.535,
+            "B": 30.859,
+            "C": 173.752
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.399,
+            "C": 174.489,
+            "D": 0.642
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.463,
+            "D": 0.524,
+            "B": 26.789
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.811,
+            "B": 27.062,
+            "C": 174.044
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.593,
+            "C": 172.043,
+            "D": 0.56
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.724,
+            "D": 0.618,
+            "B": 26.95
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.559,
+            "B": 28.92,
+            "C": 174.655
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.858,
+            "C": 171.969,
+            "D": 0.608
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 167.656,
+            "D": 0.588,
+            "B": 25.697
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.761,
+            "B": 28.443,
+            "C": 173.863
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.672,
+            "C": 176.449,
+            "D": 0.646
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 182.147,
+            "D": 0.568,
+            "B": 26.801
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.568,
+            "B": 28.054,
+            "C": 173.493
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.21,
+            "C": 179.233,
+            "D": 0.678
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.407,
+            "D": 0.529,
+            "B": 26.312
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.714,
+            "B": 29.069,
+            "C": 174.407
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.579,
+            "C": 174.03,
+            "D": 0.524
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.509,
+            "D": 0.572,
+            "B": 26.091
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.494,
+            "B": 28.858,
+            "C": 172.337
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.356,
+            "C": 190.438,
+            "D": 0.556
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.31,
+            "D": 0.757,
+            "B": 26.765
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.626,
+            "B": 27.7,
+            "C": 178.496
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.557,
+            "C": 172.138,
+            "D": 0.603
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.975,
+            "D": 0.615,
+            "B": 26.245
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.613,
+            "B": 28.515,
+            "C": 174.671
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.148,
+            "C": 174.103,
+            "D": 0.459
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.3,
+            "D": 0.585,
+            "B": 26.752
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.717,
+            "B": 27.959,
+            "C": 174.95
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.316,
+            "C": 172.953,
+            "D": 0.583
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.789,
+            "D": 0.603,
+            "B": 31.032
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.589,
+            "B": 25.988,
+            "C": 176.736
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.192,
+            "C": 178.539,
+            "D": 0.648
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.182,
+            "D": 0.585,
+            "B": 27.556
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.732,
+            "B": 27.034,
+            "C": 175.34
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.478,
+            "C": 175.081,
+            "D": 0.583
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.281,
+            "D": 0.604,
+            "B": 27.297
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.557,
+            "B": 28.998,
+            "C": 173.563
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.777,
+            "C": 174.503,
+            "D": 0.485
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.163,
+            "D": 0.616,
+            "B": 26.928
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.739,
+            "B": 28.033,
+            "C": 175.939
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.337,
+            "C": 172.635,
+            "D": 0.476
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.65,
+            "D": 0.623,
+            "B": 29.059
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.566,
+            "B": 29.314,
+            "C": 184.583
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.586,
+            "C": 183.597,
+            "D": 0.858
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 183.362,
+            "D": 0.53,
+            "B": 29.423
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.75,
+            "B": 31.396,
+            "C": 183.938
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.289,
+            "C": 185.356,
+            "D": 0.545
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 182.579,
+            "D": 0.538,
+            "B": 30.845
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.59,
+            "B": 28.671,
+            "C": 183.586
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.475,
+            "C": 172.278,
+            "D": 0.839
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.365,
+            "D": 0.563,
+            "B": 27.136
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.575,
+            "B": 27.133,
+            "C": 175.257
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.415,
+            "C": 178.157,
+            "D": 0.562
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.645,
+            "D": 0.508,
+            "B": 26.577
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.823,
+            "B": 27.364,
+            "C": 174.69
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.241,
+            "C": 175.126,
+            "D": 0.715
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.014,
+            "D": 0.595,
+            "B": 28.156
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.532,
+            "B": 26.765,
+            "C": 174.742
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.092,
+            "C": 174.966,
+            "D": 0.543
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.889,
+            "D": 0.562,
+            "B": 26.924
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.831,
+            "B": 27.987,
+            "C": 180.417
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.606,
+            "C": 178.433,
+            "D": 0.584
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 183.259,
+            "D": 0.593,
+            "B": 26.826
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.559,
+            "B": 26.903,
+            "C": 174.543
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.998,
+            "C": 171.976,
+            "D": 0.535
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.082,
+            "D": 0.549,
+            "B": 27.568
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.766,
+            "B": 29.511,
+            "C": 173.761
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.541,
+            "C": 175.066,
+            "D": 0.607
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.942,
+            "D": 0.58,
+            "B": 26.235
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.627,
+            "B": 28.069,
+            "C": 179.386
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.37,
+            "C": 175.594,
+            "D": 0.582
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.334,
+            "D": 0.545,
+            "B": 27.914
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.774,
+            "B": 30.347,
+            "C": 175.829
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.961,
+            "C": 174.239,
+            "D": 0.56
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.404,
+            "D": 0.612,
+            "B": 32.516
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.553,
+            "B": 28.189,
+            "C": 174.725
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.594,
+            "C": 174.219,
+            "D": 0.605
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 179.206,
+            "D": 0.628,
+            "B": 26.206
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.817,
+            "B": 27.627,
+            "C": 175.286
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.13,
+            "C": 174.989,
+            "D": 0.582
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.719,
+            "D": 0.6,
+            "B": 26.99
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.586,
+            "B": 27.064,
+            "C": 176.83
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.555,
+            "C": 173.338,
+            "D": 0.568
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 169.457,
+            "D": 0.679,
+            "B": 29.589
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.615,
+            "B": 28.671,
+            "C": 174.851
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.731,
+            "C": 175.82,
+            "D": 0.604
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.455,
+            "D": 0.574,
+            "B": 29.635
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.521,
+            "B": 28.486,
+            "C": 179.499
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.605,
+            "C": 173.501,
+            "D": 0.582
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.625,
+            "D": 0.552,
+            "B": 26.829
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.839,
+            "B": 27.725,
+            "C": 182.327
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.791,
+            "C": 181.885,
+            "D": 0.675
+          }
+        }
+      ],
+      "final_check": {
+        "ms": 29.893,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "peak_worker_rss_kib": {
+        "C": 21396,
+        "D": 19216
+      }
+    },
+    {
+      "block": 2,
+      "profile": "cross",
+      "build": {
+        "ms": 203.933,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "samples": [
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.018,
+            "D": 175.547,
+            "B": 27.349
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.616,
+            "B": 26.702,
+            "C": 175.856
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.397,
+            "C": 174.365,
+            "D": 0.597
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.699,
+            "D": 0.783,
+            "B": 28.844
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.53,
+            "B": 27.737,
+            "C": 173.74
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.047,
+            "C": 175.318,
+            "D": 0.565
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.674,
+            "D": 0.852,
+            "B": 25.943
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.692,
+            "B": 29.061,
+            "C": 173.44
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 32.713,
+            "C": 174.203,
+            "D": 0.589
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 177.563,
+            "D": 0.643,
+            "B": 26.041
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.581,
+            "B": 27.497,
+            "C": 177.122
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.479,
+            "C": 177.117,
+            "D": 0.577
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 177.33,
+            "D": 0.667,
+            "B": 27.708
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.558,
+            "B": 27.592,
+            "C": 176.185
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.226,
+            "C": 177.824,
+            "D": 0.657
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.612,
+            "D": 0.562,
+            "B": 28.317
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.562,
+            "B": 30.143,
+            "C": 176.011
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.442,
+            "C": 174.733,
+            "D": 0.623
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.064,
+            "D": 0.744,
+            "B": 27.042
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.529,
+            "B": 27.372,
+            "C": 177.545
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.224,
+            "C": 174.507,
+            "D": 0.567
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.294,
+            "D": 0.604,
+            "B": 26.031
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.537,
+            "B": 30.031,
+            "C": 178.982
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.86,
+            "C": 178.281,
+            "D": 0.526
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.513,
+            "D": 0.837,
+            "B": 25.908
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.522,
+            "B": 27.149,
+            "C": 179.172
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.739,
+            "C": 178.95,
+            "D": 0.629
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.752,
+            "D": 0.576,
+            "B": 25.235
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.473,
+            "B": 25.626,
+            "C": 177.578
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.384,
+            "C": 177.711,
+            "D": 0.697
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 182.397,
+            "D": 0.725,
+            "B": 29.014
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.642,
+            "B": 31.179,
+            "C": 185.69
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.209,
+            "C": 183.057,
+            "D": 0.515
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 184.79,
+            "D": 0.531,
+            "B": 28.662
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.664,
+            "B": 31.175,
+            "C": 237.669
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.095,
+            "C": 184.021,
+            "D": 0.67
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 178.294,
+            "D": 0.598,
+            "B": 28.661
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.601,
+            "B": 28.084,
+            "C": 176.368
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.829,
+            "C": 177.261,
+            "D": 0.603
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.903,
+            "D": 0.581,
+            "B": 27.617
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.581,
+            "B": 28.174,
+            "C": 191.905
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.236,
+            "C": 195.021,
+            "D": 0.615
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 191.856,
+            "D": 0.641,
+            "B": 29.677
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.644,
+            "B": 31.995,
+            "C": 191.34
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.346,
+            "C": 194.601,
+            "D": 0.582
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 190.879,
+            "D": 0.589,
+            "B": 30.524
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.799,
+            "B": 30.244,
+            "C": 195.332
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.297,
+            "C": 196.773,
+            "D": 0.692
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 191.493,
+            "D": 0.58,
+            "B": 30.037
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.609,
+            "B": 30.417,
+            "C": 196.491
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.683,
+            "C": 196.219,
+            "D": 0.71
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 205.194,
+            "D": 0.662,
+            "B": 35.214
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.825,
+            "B": 34.086,
+            "C": 217.988
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 32.638,
+            "C": 207.975,
+            "D": 0.727
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 203.809,
+            "D": 0.67,
+            "B": 32.762
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.634,
+            "B": 36.783,
+            "C": 209.674
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 32.381,
+            "C": 211.187,
+            "D": 0.734
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 219.343,
+            "D": 0.59,
+            "B": 30.017
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.905,
+            "B": 29.991,
+            "C": 201.408
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.158,
+            "C": 193.886,
+            "D": 0.616
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 198.083,
+            "D": 0.642,
+            "B": 32.085
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.553,
+            "B": 31.152,
+            "C": 193.31
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.162,
+            "C": 194.339,
+            "D": 0.645
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.496,
+            "D": 0.695,
+            "B": 29.246
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.865,
+            "B": 30.594,
+            "C": 194.436
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.271,
+            "C": 192.554,
+            "D": 0.676
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 195.118,
+            "D": 0.654,
+            "B": 29.326
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.593,
+            "B": 31.186,
+            "C": 190.661
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 32.643,
+            "C": 194.678,
+            "D": 0.686
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.276,
+            "D": 0.623,
+            "B": 30.353
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.858,
+            "B": 30.64,
+            "C": 194.853
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.486,
+            "C": 192.522,
+            "D": 0.643
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 191.462,
+            "D": 0.696,
+            "B": 31.142
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.615,
+            "B": 31.321,
+            "C": 194.249
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.46,
+            "C": 218.43,
+            "D": 0.626
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 208.018,
+            "D": 0.749,
+            "B": 34.811
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.95,
+            "B": 34.573,
+            "C": 220.994
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 33.972,
+            "C": 207.215,
+            "D": 0.649
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 207.602,
+            "D": 0.618,
+            "B": 32.273
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.582,
+            "B": 32.581,
+            "C": 205.602
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.236,
+            "C": 200.077,
+            "D": 0.587
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 194.188,
+            "D": 0.608,
+            "B": 31.794
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.893,
+            "B": 30.039,
+            "C": 200.064
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 33.553,
+            "C": 198.005,
+            "D": 0.655
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 209.677,
+            "D": 0.613,
+            "B": 31.351
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.619,
+            "B": 31.025,
+            "C": 193.02
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.481,
+            "C": 193.61,
+            "D": 0.639
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 219.902,
+            "D": 0.85,
+            "B": 35.799
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.71,
+            "B": 37.354,
+            "C": 215.788
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 34.261,
+            "C": 205.877,
+            "D": 0.75
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 209.118,
+            "D": 0.664,
+            "B": 35.665
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.657,
+            "B": 34.285,
+            "C": 209.169
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 33.497,
+            "C": 208.608,
+            "D": 0.86
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 196.832,
+            "D": 0.612,
+            "B": 31.123
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.677,
+            "B": 31.802,
+            "C": 192.28
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.836,
+            "C": 191.604,
+            "D": 0.645
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 190.349,
+            "D": 0.55,
+            "B": 30.736
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.574,
+            "B": 31.192,
+            "C": 191.068
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.778,
+            "C": 193.547,
+            "D": 0.829
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 191.629,
+            "D": 0.612,
+            "B": 29.494
+          }
+        }
+      ],
+      "final_check": {
+        "ms": 30.215,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "peak_worker_rss_kib": {
+        "C": 20024,
+        "D": 18948
+      }
+    },
+    {
+      "block": 2,
+      "profile": "repeat",
+      "build": {
+        "ms": 224.144,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "samples": [
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 196.842,
+            "D": 192.541,
+            "B": 31.227
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.628,
+            "B": 31.453,
+            "C": 190.53
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.006,
+            "C": 194.532,
+            "D": 0.667
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 201.233,
+            "D": 0.765,
+            "B": 29.719
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.882,
+            "B": 29.206,
+            "C": 191.848
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.243,
+            "C": 192.398,
+            "D": 0.699
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 192.669,
+            "D": 0.652,
+            "B": 29.618
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.651,
+            "B": 31.028,
+            "C": 189.811
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.352,
+            "C": 192.925,
+            "D": 0.679
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.241,
+            "D": 0.756,
+            "B": 30.125
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.58,
+            "B": 29.986,
+            "C": 194.621
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.77,
+            "C": 199.17,
+            "D": 0.602
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 192.703,
+            "D": 0.575,
+            "B": 29.797
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.634,
+            "B": 29.475,
+            "C": 197.749
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.133,
+            "C": 197.114,
+            "D": 0.686
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 210.808,
+            "D": 1.025,
+            "B": 31.997
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.692,
+            "B": 34.562,
+            "C": 204.502
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 33.028,
+            "C": 203.089,
+            "D": 0.637
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 209.084,
+            "D": 0.736,
+            "B": 33.806
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.63,
+            "B": 35.582,
+            "C": 210.352
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 33.73,
+            "C": 229.288,
+            "D": 1.063
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 213.819,
+            "D": 0.795,
+            "B": 33.987
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.647,
+            "B": 32.875,
+            "C": 207.992
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 34.223,
+            "C": 206.468,
+            "D": 0.573
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 204.873,
+            "D": 0.676,
+            "B": 36.712
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.608,
+            "B": 33.811,
+            "C": 208.194
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 37.053,
+            "C": 207.356,
+            "D": 0.854
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 192.781,
+            "D": 0.631,
+            "B": 29.627
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.607,
+            "B": 30.461,
+            "C": 193.767
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.013,
+            "C": 192.254,
+            "D": 0.668
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.548,
+            "D": 0.608,
+            "B": 29.987
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.862,
+            "B": 30.94,
+            "C": 192.955
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.84,
+            "C": 190.775,
+            "D": 0.557
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.359,
+            "D": 0.631,
+            "B": 32.119
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.682,
+            "B": 29.716,
+            "C": 209.953
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.091,
+            "C": 195.014,
+            "D": 0.692
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 194.467,
+            "D": 0.919,
+            "B": 30.673
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.652,
+            "B": 31.575,
+            "C": 194.034
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.862,
+            "C": 193.291,
+            "D": 0.688
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 193.993,
+            "D": 0.624,
+            "B": 32.111
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.609,
+            "B": 31.057,
+            "C": 192.081
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 32.407,
+            "C": 194.391,
+            "D": 0.622
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.124,
+            "D": 0.946,
+            "B": 30.035
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.688,
+            "B": 32.783,
+            "C": 192.005
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.658,
+            "C": 191.684,
+            "D": 0.657
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 194.498,
+            "D": 0.614,
+            "B": 31.186
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.634,
+            "B": 30.051,
+            "C": 180.462
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.746,
+            "C": 173.979,
+            "D": 0.947
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 179.768,
+            "D": 0.551,
+            "B": 26.537
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.529,
+            "B": 26.006,
+            "C": 179.773
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.702,
+            "C": 175.507,
+            "D": 0.643
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.464,
+            "D": 0.705,
+            "B": 25.442
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.534,
+            "B": 25.011,
+            "C": 179.155
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.015,
+            "C": 175.049,
+            "D": 0.742
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.052,
+            "D": 0.591,
+            "B": 24.855
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.522,
+            "B": 27.158,
+            "C": 176.439
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.708,
+            "C": 178.763,
+            "D": 0.608
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.537,
+            "D": 0.572,
+            "B": 24.463
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.531,
+            "B": 26.925,
+            "C": 178.178
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.042,
+            "C": 174.375,
+            "D": 0.545
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 183.853,
+            "D": 0.748,
+            "B": 30.242
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.619,
+            "B": 29.955,
+            "C": 188.811
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.199,
+            "C": 182.989,
+            "D": 0.609
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 184.626,
+            "D": 0.602,
+            "B": 29.455
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.597,
+            "B": 28.707,
+            "C": 184.456
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.431,
+            "C": 184.335,
+            "D": 0.736
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 183.965,
+            "D": 0.572,
+            "B": 29.421
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.593,
+            "B": 31.425,
+            "C": 178.478
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.528,
+            "C": 176.401,
+            "D": 0.6
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.018,
+            "D": 0.869,
+            "B": 27.008
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.531,
+            "B": 30.088,
+            "C": 178.222
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.226,
+            "C": 176.127,
+            "D": 0.585
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.999,
+            "D": 0.785,
+            "B": 30.103
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.561,
+            "B": 28.977,
+            "C": 179.227
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.942,
+            "C": 177.381,
+            "D": 0.89
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.387,
+            "D": 0.602,
+            "B": 26.318
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.552,
+            "B": 26.968,
+            "C": 178.703
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.433,
+            "C": 177.181,
+            "D": 0.589
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.283,
+            "D": 0.585,
+            "B": 28.824
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.56,
+            "B": 28.353,
+            "C": 184.458
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.507,
+            "C": 177.394,
+            "D": 0.761
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.691,
+            "D": 0.586,
+            "B": 27.29
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.483,
+            "B": 25.388,
+            "C": 180.79
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.23,
+            "C": 179.06,
+            "D": 0.57
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 179.351,
+            "D": 0.666,
+            "B": 26.012
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.708,
+            "B": 28.092,
+            "C": 179.975
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.946,
+            "C": 175.676,
+            "D": 0.573
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.665,
+            "D": 0.589,
+            "B": 25.427
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.518,
+            "B": 29.012,
+            "C": 179.242
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.525,
+            "C": 177.766,
+            "D": 0.522
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.063,
+            "D": 0.806,
+            "B": 27.285
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.548,
+            "B": 25.664,
+            "C": 180.0
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.609,
+            "C": 177.846,
+            "D": 0.585
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.087,
+            "D": 0.638,
+            "B": 25.8
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.508,
+            "B": 26.717,
+            "C": 180.347
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.295,
+            "C": 177.749,
+            "D": 0.739
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.81,
+            "D": 0.566,
+            "B": 25.734
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.594,
+            "B": 25.656,
+            "C": 181.308
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.806,
+            "C": 177.311,
+            "D": 0.637
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.177,
+            "D": 0.623,
+            "B": 28.995
+          }
+        }
+      ],
+      "final_check": {
+        "ms": 28.12,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "peak_worker_rss_kib": {
+        "C": 20572,
+        "D": 16520
+      }
+    },
+    {
+      "block": 3,
+      "profile": "repeat",
+      "build": {
+        "ms": 206.22,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "samples": [
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 178.746,
+            "B": 26.855,
+            "C": 193.081
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.174,
+            "C": 191.704,
+            "D": 0.627
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 193.849,
+            "D": 0.68,
+            "B": 30.202
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.902,
+            "B": 29.31,
+            "C": 193.17
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 33.642,
+            "C": 196.023,
+            "D": 0.624
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 192.564,
+            "D": 0.675,
+            "B": 32.049
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.586,
+            "B": 30.308,
+            "C": 191.987
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.147,
+            "C": 191.558,
+            "D": 0.619
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 192.444,
+            "D": 0.712,
+            "B": 30.438
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.63,
+            "B": 33.258,
+            "C": 193.188
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 32.456,
+            "C": 195.786,
+            "D": 0.656
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 203.482,
+            "D": 0.641,
+            "B": 34.634
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.693,
+            "B": 37.729,
+            "C": 209.468
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 33.236,
+            "C": 213.45,
+            "D": 1.091
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 208.944,
+            "D": 0.733,
+            "B": 34.312
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.792,
+            "B": 33.195,
+            "C": 212.445
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 37.532,
+            "C": 212.536,
+            "D": 1.118
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 206.696,
+            "D": 0.617,
+            "B": 29.379
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.582,
+            "B": 32.236,
+            "C": 192.8
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.162,
+            "C": 191.823,
+            "D": 0.639
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 188.886,
+            "D": 1.019,
+            "B": 32.592
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.625,
+            "B": 30.194,
+            "C": 192.958
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.451,
+            "C": 195.306,
+            "D": 0.643
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 192.633,
+            "D": 0.604,
+            "B": 31.145
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.617,
+            "B": 30.678,
+            "C": 191.76
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.403,
+            "C": 191.013,
+            "D": 0.891
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 188.924,
+            "D": 0.542,
+            "B": 31.014
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.621,
+            "B": 32.169,
+            "C": 190.516
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.016,
+            "C": 192.131,
+            "D": 0.676
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 193.986,
+            "D": 0.582,
+            "B": 29.374
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.866,
+            "B": 30.461,
+            "C": 198.077
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 31.331,
+            "C": 193.168,
+            "D": 0.688
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 191.585,
+            "D": 0.721,
+            "B": 33.362
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.604,
+            "B": 29.941,
+            "C": 195.987
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.786,
+            "C": 194.476,
+            "D": 0.604
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 221.111,
+            "D": 0.908,
+            "B": 36.259
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.617,
+            "B": 33.512,
+            "C": 185.452
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 30.064,
+            "C": 195.182,
+            "D": 0.546
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 184.53,
+            "D": 0.526,
+            "B": 29.934
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.622,
+            "B": 29.754,
+            "C": 187.84
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.033,
+            "C": 188.619,
+            "D": 0.495
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 179.453,
+            "D": 0.805,
+            "B": 26.178
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.552,
+            "B": 26.277,
+            "C": 179.727
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.754,
+            "C": 180.496,
+            "D": 0.654
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.782,
+            "D": 0.601,
+            "B": 28.501
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.541,
+            "B": 26.267,
+            "C": 179.806
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.407,
+            "C": 176.734,
+            "D": 0.567
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.738,
+            "D": 0.773,
+            "B": 27.179
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.537,
+            "B": 27.357,
+            "C": 184.809
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.99,
+            "C": 177.892,
+            "D": 0.657
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.224,
+            "D": 0.607,
+            "B": 27.982
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.529,
+            "B": 25.961,
+            "C": 176.808
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.274,
+            "C": 178.326,
+            "D": 0.771
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.958,
+            "D": 0.644,
+            "B": 28.248
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.514,
+            "B": 27.299,
+            "C": 179.661
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.551,
+            "C": 179.23,
+            "D": 0.623
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 178.06,
+            "D": 0.642,
+            "B": 27.104
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.553,
+            "B": 27.784,
+            "C": 175.509
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.726,
+            "C": 177.583,
+            "D": 0.759
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.746,
+            "D": 0.605,
+            "B": 26.859
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.476,
+            "B": 27.808,
+            "C": 181.053
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.579,
+            "C": 178.073,
+            "D": 0.648
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 171.967,
+            "D": 0.504,
+            "B": 26.094
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.565,
+            "B": 27.854,
+            "C": 179.969
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.424,
+            "C": 176.435,
+            "D": 0.657
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 178.284,
+            "D": 0.87,
+            "B": 27.128
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.555,
+            "B": 29.676,
+            "C": 181.43
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.984,
+            "C": 177.688,
+            "D": 0.616
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.003,
+            "D": 0.685,
+            "B": 28.645
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.512,
+            "B": 27.3,
+            "C": 177.933
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.463,
+            "C": 175.673,
+            "D": 0.726
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.421,
+            "D": 0.875,
+            "B": 26.442
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.547,
+            "B": 26.541,
+            "C": 181.662
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.457,
+            "C": 175.787,
+            "D": 0.543
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.937,
+            "D": 0.594,
+            "B": 28.339
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.519,
+            "B": 28.374,
+            "C": 182.299
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.066,
+            "C": 180.607,
+            "D": 0.573
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 170.636,
+            "D": 0.796,
+            "B": 25.15
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.622,
+            "B": 26.913,
+            "C": 181.573
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.599,
+            "C": 177.111,
+            "D": 0.599
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 177.567,
+            "D": 0.571,
+            "B": 25.633
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.522,
+            "B": 26.647,
+            "C": 178.371
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.57,
+            "C": 179.807,
+            "D": 0.592
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 183.589,
+            "D": 0.819,
+            "B": 30.562
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.578,
+            "B": 31.595,
+            "C": 190.315
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.011,
+            "C": 184.362,
+            "D": 0.549
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 185.512,
+            "D": 0.604,
+            "B": 28.274
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.585,
+            "B": 29.93,
+            "C": 184.51
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.385,
+            "C": 187.08,
+            "D": 0.557
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 180.453,
+            "D": 0.851,
+            "B": 26.355
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.608,
+            "B": 29.516,
+            "C": 179.639
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.142,
+            "C": 178.009,
+            "D": 0.744
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.173,
+            "D": 0.617,
+            "B": 27.968
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.499,
+            "B": 26.39,
+            "C": 184.758
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.663,
+            "C": 178.149,
+            "D": 0.588
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.068,
+            "D": 0.594,
+            "B": 27.606
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.801,
+            "B": 25.774,
+            "C": 183.105
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.729,
+            "C": 178.137,
+            "D": 0.654
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.951,
+            "D": 0.564,
+            "B": 27.116
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.539,
+            "B": 25.578,
+            "C": 178.539
+          }
+        }
+      ],
+      "final_check": {
+        "ms": 28.404,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "peak_worker_rss_kib": {
+        "C": 19864,
+        "D": 20896
+      }
+    },
+    {
+      "block": 3,
+      "profile": "cross",
+      "build": {
+        "ms": 207.823,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "samples": [
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 185.706,
+            "B": 28.289,
+            "C": 181.043
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.302,
+            "C": 176.819,
+            "D": 0.595
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.733,
+            "D": 0.664,
+            "B": 26.384
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.639,
+            "B": 27.117,
+            "C": 177.671
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.637,
+            "C": 176.025,
+            "D": 0.679
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.299,
+            "D": 0.885,
+            "B": 25.232
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.539,
+            "B": 28.702,
+            "C": 179.332
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.102,
+            "C": 175.98,
+            "D": 0.59
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 178.351,
+            "D": 0.603,
+            "B": 29.672
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.538,
+            "B": 26.175,
+            "C": 181.114
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.908,
+            "C": 182.998,
+            "D": 0.84
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 183.261,
+            "D": 0.59,
+            "B": 25.27
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.517,
+            "B": 24.531,
+            "C": 180.056
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 37.655,
+            "C": 185.64,
+            "D": 0.568
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.481,
+            "D": 0.575,
+            "B": 27.716
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.694,
+            "B": 25.673,
+            "C": 180.917
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.109,
+            "C": 177.348,
+            "D": 0.61
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.219,
+            "D": 0.57,
+            "B": 26.181
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.534,
+            "B": 26.85,
+            "C": 180.019
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.901,
+            "C": 180.07,
+            "D": 0.628
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.654,
+            "D": 0.86,
+            "B": 28.523
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.501,
+            "B": 25.732,
+            "C": 178.872
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.903,
+            "C": 178.584,
+            "D": 0.615
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.827,
+            "D": 0.596,
+            "B": 26.291
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.484,
+            "B": 26.384,
+            "C": 177.791
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.154,
+            "C": 177.788,
+            "D": 0.89
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 181.957,
+            "D": 0.583,
+            "B": 26.192
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.525,
+            "B": 25.125,
+            "C": 179.102
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.433,
+            "C": 181.039,
+            "D": 0.627
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 189.608,
+            "D": 0.582,
+            "B": 28.981
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.718,
+            "B": 30.216,
+            "C": 186.956
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.851,
+            "C": 184.806,
+            "D": 0.624
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 186.574,
+            "D": 0.576,
+            "B": 31.168
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.612,
+            "B": 30.795,
+            "C": 184.607
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 32.001,
+            "C": 188.701,
+            "D": 0.619
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 185.813,
+            "D": 0.994,
+            "B": 26.066
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.55,
+            "B": 26.182,
+            "C": 182.364
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.799,
+            "C": 180.874,
+            "D": 0.635
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.803,
+            "D": 0.524,
+            "B": 25.949
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.537,
+            "B": 26.557,
+            "C": 181.632
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.918,
+            "C": 186.536,
+            "D": 0.625
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 178.643,
+            "D": 0.797,
+            "B": 27.256
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.548,
+            "B": 26.612,
+            "C": 179.41
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.872,
+            "C": 175.745,
+            "D": 0.649
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.888,
+            "D": 0.621,
+            "B": 25.316
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.506,
+            "B": 29.021,
+            "C": 179.969
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.63,
+            "C": 177.142,
+            "D": 0.655
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.824,
+            "D": 0.835,
+            "B": 28.887
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.505,
+            "B": 25.496,
+            "C": 178.871
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.289,
+            "C": 180.269,
+            "D": 0.578
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.927,
+            "D": 0.613,
+            "B": 27.629
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.552,
+            "B": 27.957,
+            "C": 180.111
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.497,
+            "C": 177.44,
+            "D": 0.596
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.608,
+            "D": 0.895,
+            "B": 28.118
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.482,
+            "B": 28.55,
+            "C": 180.892
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.885,
+            "C": 177.484,
+            "D": 0.562
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 175.629,
+            "D": 0.61,
+            "B": 28.231
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.556,
+            "B": 28.737,
+            "C": 184.194
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.901,
+            "C": 173.518,
+            "D": 0.899
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 172.446,
+            "D": 0.765,
+            "B": 26.668
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.577,
+            "B": 25.285,
+            "C": 180.696
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 25.515,
+            "C": 181.126,
+            "D": 0.577
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.106,
+            "D": 0.542,
+            "B": 26.165
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.571,
+            "B": 25.484,
+            "C": 180.754
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 24.71,
+            "C": 178.557,
+            "D": 0.881
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.515,
+            "D": 0.563,
+            "B": 26.876
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.581,
+            "B": 24.443,
+            "C": 182.618
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.478,
+            "C": 179.664,
+            "D": 0.702
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 173.465,
+            "D": 0.637,
+            "B": 26.878
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.609,
+            "B": 27.544,
+            "C": 179.145
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.715,
+            "C": 181.633,
+            "D": 0.68
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.87,
+            "D": 0.629,
+            "B": 27.237
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.512,
+            "B": 26.575,
+            "C": 181.105
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.437,
+            "C": 180.094,
+            "D": 0.63
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.996,
+            "D": 0.558,
+            "B": 25.844
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.56,
+            "B": 27.463,
+            "C": 177.281
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.173,
+            "C": 181.677,
+            "D": 0.813
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 179.045,
+            "D": 0.561,
+            "B": 28.41
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.736,
+            "B": 29.94,
+            "C": 193.252
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.814,
+            "C": 188.49,
+            "D": 0.541
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 181.884,
+            "D": 0.467,
+            "B": 28.977
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.611,
+            "B": 29.807,
+            "C": 189.479
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.785,
+            "C": 188.941,
+            "D": 0.801
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 184.402,
+            "D": 0.636,
+            "B": 26.714
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.532,
+            "B": 26.421,
+            "C": 180.2
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.979,
+            "C": 177.048,
+            "D": 0.62
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 177.071,
+            "D": 0.629,
+            "B": 26.386
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.757,
+            "B": 25.946,
+            "C": 178.715
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 27.765,
+            "C": 178.694,
+            "D": 0.572
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 177.662,
+            "D": 0.593,
+            "B": 27.931
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.561,
+            "B": 27.821,
+            "C": 180.332
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 26.482,
+            "C": 176.757,
+            "D": 0.545
+          }
+        },
+        {
+          "query": "libperf_prin",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 176.536,
+            "D": 0.564,
+            "B": 27.765
+          }
+        },
+        {
+          "query": "Rs0071DoesNotExist",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.709,
+            "B": 26.139,
+            "C": 183.647
+          }
+        },
+        {
+          "query": "Close",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 28.717,
+            "C": 184.046,
+            "D": 0.593
+          }
+        },
+        {
+          "query": "emit",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.081,
+            "D": 0.579,
+            "B": 27.277
+          }
+        },
+        {
+          "query": "advance",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.505,
+            "B": 25.512,
+            "C": 179.43
+          }
+        },
+        {
+          "query": "libperf_print",
+          "order": [
+            "B",
+            "C",
+            "D"
+          ],
+          "ms": {
+            "B": 29.839,
+            "C": 181.327,
+            "D": 0.646
+          }
+        },
+        {
+          "query": "init",
+          "order": [
+            "C",
+            "D",
+            "B"
+          ],
+          "ms": {
+            "C": 174.959,
+            "D": 0.678,
+            "B": 26.863
+          }
+        },
+        {
+          "query": "register",
+          "order": [
+            "D",
+            "B",
+            "C"
+          ],
+          "ms": {
+            "D": 0.716,
+            "B": 25.669,
+            "C": 190.79
+          }
+        }
+      ],
+      "final_check": {
+        "ms": 25.539,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "peak_worker_rss_kib": {
+        "C": 20684,
+        "D": 19132
+      }
+    }
+  ],
+  "freshness": [
+    {
+      "block": 1,
+      "build": {
+        "ms": 214.107,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "stages": [
+        {
+          "stage": "baseline",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 19,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 27.798,
+                "C": 188.459,
+                "D": 185.594
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 186.517,
+                "D": 0.671,
+                "B": 28.421
+              }
+            }
+          ]
+        },
+        {
+          "stage": "same_size_mtime",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 1,
+          "metadata_preserved": {
+            "B": {
+              "size": 795,
+              "mtime_ns": 1798842321603709726,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            },
+            "C": {
+              "size": 795,
+              "mtime_ns": 1798842321603709726,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            },
+            "D": {
+              "size": 795,
+              "mtime_ns": 1798842321603709726,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            }
+          },
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 184.035,
+                "D": 7.464,
+                "B": 30.935
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 0.636,
+                "B": 30.22,
+                "C": 175.708
+              }
+            }
+          ]
+        },
+        {
+          "stage": "add",
+          "files": 20,
+          "source_bytes": 270094,
+          "first_D_parsed": 1,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 7.2,
+                "B": 26.799,
+                "C": 177.302
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "added/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 28.636,
+                "C": 173.856,
+                "D": 0.89
+              }
+            }
+          ]
+        },
+        {
+          "stage": "rename",
+          "files": 20,
+          "source_bytes": 270094,
+          "first_D_parsed": 1,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 27.667,
+                "C": 177.828,
+                "D": 7.002
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 171.241,
+                "D": 0.623,
+                "B": 24.762
+              }
+            }
+          ]
+        },
+        {
+          "stage": "delete",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 0,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 181.183,
+                "D": 0.924,
+                "B": 26.834
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 0.517,
+                "B": 27.465,
+                "C": 176.308
+              }
+            }
+          ]
+        },
+        {
+          "stage": "restart",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 19,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 178.68,
+                "B": 29.549,
+                "C": 177.276
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 26.151,
+                "C": 173.269,
+                "D": 0.627
+              }
+            }
+          ]
+        }
+      ],
+      "final_check": {
+        "ms": 26.624,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      }
+    },
+    {
+      "block": 2,
+      "build": {
+        "ms": 210.151,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "stages": [
+        {
+          "stage": "baseline",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 19,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 179.403,
+                "D": 179.339,
+                "B": 27.475
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 0.515,
+                "B": 26.645,
+                "C": 176.998
+              }
+            }
+          ]
+        },
+        {
+          "stage": "same_size_mtime",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 1,
+          "metadata_preserved": {
+            "B": {
+              "size": 795,
+              "mtime_ns": 1798842369599899771,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            },
+            "C": {
+              "size": 795,
+              "mtime_ns": 1798842369599899771,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            },
+            "D": {
+              "size": 795,
+              "mtime_ns": 1798842369603899787,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            }
+          },
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 6.876,
+                "B": 31.08,
+                "C": 187.955
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 25.735,
+                "C": 178.883,
+                "D": 0.553
+              }
+            }
+          ]
+        },
+        {
+          "stage": "add",
+          "files": 20,
+          "source_bytes": 270094,
+          "first_D_parsed": 1,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 27.151,
+                "C": 175.005,
+                "D": 7.29
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "added/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 172.831,
+                "D": 0.658,
+                "B": 30.493
+              }
+            }
+          ]
+        },
+        {
+          "stage": "rename",
+          "files": 20,
+          "source_bytes": 270094,
+          "first_D_parsed": 1,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 187.62,
+                "D": 7.876,
+                "B": 32.963
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 0.818,
+                "B": 35.003,
+                "C": 187.096
+              }
+            }
+          ]
+        },
+        {
+          "stage": "delete",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 0,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 0.659,
+                "B": 30.339,
+                "C": 183.185
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 28.221,
+                "C": 198.406,
+                "D": 0.629
+              }
+            }
+          ]
+        },
+        {
+          "stage": "restart",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 19,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 29.797,
+                "C": 185.938,
+                "D": 190.239
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 179.242,
+                "D": 0.665,
+                "B": 25.766
+              }
+            }
+          ]
+        }
+      ],
+      "final_check": {
+        "ms": 28.153,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      }
+    },
+    {
+      "block": 3,
+      "build": {
+        "ms": 210.507,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      },
+      "stages": [
+        {
+          "stage": "baseline",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 19,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 181.658,
+                "B": 29.524,
+                "C": 178.42
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 28.143,
+                "C": 183.252,
+                "D": 0.631
+              }
+            }
+          ]
+        },
+        {
+          "stage": "same_size_mtime",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 1,
+          "metadata_preserved": {
+            "B": {
+              "size": 795,
+              "mtime_ns": 1798842416032081296,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            },
+            "C": {
+              "size": 795,
+              "mtime_ns": 1798842416036081310,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            },
+            "D": {
+              "size": 795,
+              "mtime_ns": 1798842416036081310,
+              "before_sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc",
+              "after_sha256": "6736dbc63f61a2528b55d934668c905905a9a6fbaf6dc0f49b11bd7ce6922cbf"
+            }
+          },
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 26.98,
+                "C": 178.413,
+                "D": 7.87
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 176.648,
+                "D": 0.619,
+                "B": 26.749
+              }
+            }
+          ]
+        },
+        {
+          "stage": "add",
+          "files": 20,
+          "source_bytes": 270094,
+          "first_D_parsed": 1,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 181.078,
+                "D": 8.421,
+                "B": 27.358
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "added/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 0.582,
+                "B": 27.054,
+                "C": 181.591
+              }
+            }
+          ]
+        },
+        {
+          "stage": "rename",
+          "files": 20,
+          "source_bytes": 270094,
+          "first_D_parsed": 1,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 7.452,
+                "B": 29.434,
+                "C": 182.428
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ],
+                [
+                  "tools/lib/perf/tests/test-cpumap.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 27.279,
+                "C": 183.731,
+                "D": 0.679
+              }
+            }
+          ]
+        },
+        {
+          "stage": "delete",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 0,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "B",
+                "C",
+                "D"
+              ],
+              "ms": {
+                "B": 25.437,
+                "C": 177.198,
+                "D": 0.948
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 176.159,
+                "D": 0.665,
+                "B": 28.544
+              }
+            }
+          ]
+        },
+        {
+          "stage": "restart",
+          "files": 19,
+          "source_bytes": 269299,
+          "first_D_parsed": 19,
+          "metadata_preserved": {},
+          "queries": [
+            {
+              "query": "libperf_print",
+              "rows": [
+                [
+                  "tools/lib/perf/tests/test-threadmap.c",
+                  "c",
+                  "func",
+                  "libperf_print",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "C",
+                "D",
+                "B"
+              ],
+              "ms": {
+                "C": 183.969,
+                "D": 183.337,
+                "B": 29.932
+              }
+            },
+            {
+              "query": "libperf_probe",
+              "rows": [
+                [
+                  "renamed/test-session.c",
+                  "c",
+                  "func",
+                  "libperf_probe",
+                  "",
+                  8,
+                  12
+                ]
+              ],
+              "order": [
+                "D",
+                "B",
+                "C"
+              ],
+              "ms": {
+                "D": 0.55,
+                "B": 24.332,
+                "C": 175.824
+              }
+            }
+          ]
+        }
+      ],
+      "final_check": {
+        "ms": 24.885,
+        "records": 324,
+        "sqlite_bytes": 188416,
+        "store_bytes": 188416
+      }
+    }
+  ],
+  "steady_answers": {
+    "Close": [
+      [
+        "pkg/mcp/client.go",
+        "go",
+        "method",
+        "Close",
+        "StdioClient",
+        106,
+        129
+      ],
+      [
+        "pkg/mcp/http.go",
+        "go",
+        "method",
+        "Close",
+        "HTTPClient",
+        151,
+        156
+      ],
+      [
+        "pkg/mcp/http.go",
+        "go",
+        "method",
+        "Close",
+        "idleTimeoutReader",
+        144,
+        148
+      ],
+      [
+        "pkg/mcp/interface.go",
+        "go",
+        "method",
+        "Close",
+        "Client",
+        106,
+        106
+      ]
+    ],
+    "emit": [
+      [
+        "extensions/index-c-family/main.lua",
+        "lua",
+        "func",
+        "emit",
+        "analyze",
+        953,
+        962
+      ],
+      [
+        "extensions/index-go/main.lua",
+        "lua",
+        "func",
+        "emit",
+        "lexer",
+        32,
+        34
+      ],
+      [
+        "extensions/index-go/main.lua",
+        "lua",
+        "func",
+        "emit",
+        "parse_go",
+        231,
+        245
+      ]
+    ],
+    "advance": [
+      [
+        "extensions/index-c-family/main.lua",
+        "lua",
+        "func",
+        "advance",
+        "analyze",
+        1554,
+        1561
+      ],
+      [
+        "extensions/index-c-family/main.lua",
+        "lua",
+        "func",
+        "advance",
+        "lex",
+        488,
+        496
+      ],
+      [
+        "extensions/index-lua/main.lua",
+        "lua",
+        "func",
+        "advance",
+        "analyze",
+        152,
+        185
+      ],
+      [
+        "extensions/index-rust/main.lua",
+        "lua",
+        "func",
+        "advance",
+        "analyze",
+        181,
+        186
+      ]
+    ],
+    "libperf_print": [
+      [
+        "tools/lib/perf/tests/test-cpumap.c",
+        "c",
+        "func",
+        "libperf_print",
+        "",
+        8,
+        12
+      ],
+      [
+        "tools/lib/perf/tests/test-threadmap.c",
+        "c",
+        "func",
+        "libperf_print",
+        "",
+        8,
+        12
+      ]
+    ],
+    "init": [
+      [
+        "extensions/index-c-family/main.lua",
+        "lua",
+        "func",
+        "initializer_entry",
+        "analyze",
+        1191,
+        1206
+      ],
+      [
+        "samples/rust/rust_driver_faux.rs",
+        "rust",
+        "method",
+        "init",
+        "SampleModule",
+        24,
+        33
+      ],
+      [
+        "samples/rust/rust_minimal.rs",
+        "rust",
+        "method",
+        "init",
+        "RustMinimal",
+        30,
+        48
+      ]
+    ],
+    "register": [
+      [
+        "extensions/beep/main.lua",
+        "lua",
+        "func",
+        "register",
+        "",
+        266,
+        277
+      ],
+      [
+        "extensions/conformance/main.lua",
+        "lua",
+        "func",
+        "register",
+        "",
+        150,
+        162
+      ],
+      [
+        "extensions/index-c-family/main.lua",
+        "lua",
+        "func",
+        "register",
+        "",
+        2210,
+        2212
+      ],
+      [
+        "extensions/index-go/main.lua",
+        "lua",
+        "func",
+        "register",
+        "",
+        1422,
+        1424
+      ],
+      [
+        "extensions/index-lua/main.lua",
+        "lua",
+        "func",
+        "register",
+        "",
+        940,
+        942
+      ],
+      [
+        "extensions/index-rust/main.lua",
+        "lua",
+        "func",
+        "register",
+        "",
+        1069,
+        1071
+      ]
+    ],
+    "libperf_prin": [
+      [
+        "tools/lib/perf/tests/test-cpumap.c",
+        "c",
+        "func",
+        "libperf_print",
+        "",
+        8,
+        12
+      ],
+      [
+        "tools/lib/perf/tests/test-threadmap.c",
+        "c",
+        "func",
+        "libperf_print",
+        "",
+        8,
+        12
+      ]
+    ],
+    "Rs0071DoesNotExist": []
+  },
+  "steady_triplets": 600,
+  "freshness_triplets": 36,
+  "summary": {
+    "repeat": {
+      "1": {
+        "query_only_ms": {
+          "B": 27.574,
+          "C": 193.081,
+          "D": 178.746
+        },
+        "B_including_build_ms": 233.075,
+        "D_savings_pct": {
+          "B": -548.24,
+          "C": 7.42
+        }
+      },
+      "5": {
+        "query_only_ms": {
+          "B": 149.183,
+          "C": 967.827,
+          "D": 181.579
+        },
+        "B_including_build_ms": 355.403,
+        "D_savings_pct": {
+          "B": -21.72,
+          "C": 81.24
+        }
+      },
+      "10": {
+        "query_only_ms": {
+          "B": 302.977,
+          "C": 1929.568,
+          "D": 184.801
+        },
+        "B_including_build_ms": 510.603,
+        "D_savings_pct": {
+          "B": 39.0,
+          "C": 90.42
+        }
+      },
+      "25": {
+        "query_only_ms": {
+          "B": 794.64,
+          "C": 4938.541,
+          "D": 195.871
+        },
+        "B_including_build_ms": 1001.534,
+        "D_savings_pct": {
+          "B": 75.35,
+          "C": 96.03
+        }
+      },
+      "50": {
+        "query_only_ms": {
+          "B": 1535.637,
+          "C": 9637.575,
+          "D": 212.067
+        },
+        "B_including_build_ms": 1741.857,
+        "D_savings_pct": {
+          "B": 86.19,
+          "C": 97.8
+        }
+      },
+      "100": {
+        "query_only_ms": {
+          "B": 2902.705,
+          "C": 18570.315,
+          "D": 243.232
+        },
+        "B_including_build_ms": 3108.925,
+        "D_savings_pct": {
+          "B": 91.62,
+          "C": 98.69
+        }
+      }
+    },
+    "cross": {
+      "1": {
+        "query_only_ms": {
+          "B": 27.349,
+          "C": 176.018,
+          "D": 178.314
+        },
+        "B_including_build_ms": 231.282,
+        "D_savings_pct": {
+          "B": -551.99,
+          "C": -1.3
+        }
+      },
+      "5": {
+        "query_only_ms": {
+          "B": 139.029,
+          "C": 887.291,
+          "D": 181.02
+        },
+        "B_including_build_ms": 344.552,
+        "D_savings_pct": {
+          "B": -30.2,
+          "C": 79.6
+        }
+      },
+      "10": {
+        "query_only_ms": {
+          "B": 279.834,
+          "C": 1776.367,
+          "D": 184.038
+        },
+        "B_including_build_ms": 483.767,
+        "D_savings_pct": {
+          "B": 34.23,
+          "C": 89.64
+        }
+      },
+      "25": {
+        "query_only_ms": {
+          "B": 692.706,
+          "C": 4427.786,
+          "D": 193.294
+        },
+        "B_including_build_ms": 896.639,
+        "D_savings_pct": {
+          "B": 72.1,
+          "C": 95.63
+        }
+      },
+      "50": {
+        "query_only_ms": {
+          "B": 1386.675,
+          "C": 8996.025,
+          "D": 208.314
+        },
+        "B_including_build_ms": 1589.355,
+        "D_savings_pct": {
+          "B": 84.98,
+          "C": 97.68
+        }
+      },
+      "100": {
+        "query_only_ms": {
+          "B": 2783.246,
+          "C": 17982.364,
+          "D": 240.199
+        },
+        "B_including_build_ms": 2985.926,
+        "D_savings_pct": {
+          "B": 91.37,
+          "C": 98.66
+        }
+      }
+    }
+  },
+  "limits": [
+    "Curated 19-file slice, no full-tree or known-path benchmark; shared analyzers and sampled anchors.",
+    "B uses a CLI process per answer with the production broker and SQLite; C/D use resident standalone workers with no production broker, workspace policy, or DB. Not a storage-only delta.",
+    "Warm OS cache uncontrolled; steady prefixes from the same sessions. Quiescent edits between queries.",
+    "Memory is worker VmHWM for C/D only; no comparable B memory or peak disk allocation sample.",
+    "Restart preserves B disk, but not C/D workers. No concurrency, interruption, or branch-switch test."
+  ]
+}

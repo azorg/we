@@ -1,0 +1,19 @@
+{
+  "revision": "77d6284e40a823a513f8f9f969394a8dfe648328",
+  "rs0071_cross_sha256": "1d4dda6ab9dc782858b70c96aa9301ebfc7551939c3b756d5a890cff567e35e0",
+  "blocks": 3,
+  "prefix_lengths": [1, 5, 10, 25, 50, 100],
+  "profiles": {
+    "repeat": ["Close"],
+    "cross": ["Close", "emit", "advance", "libperf_print", "init", "register", "libperf_prin", "Rs0071DoesNotExist"]
+  },
+  "mutation": {
+    "source": "tools/lib/perf/tests/test-cpumap.c",
+    "peer": "tools/lib/perf/tests/test-threadmap.c",
+    "added": "added/test-session.c",
+    "renamed": "renamed/test-session.c",
+    "old": "libperf_print",
+    "new": "libperf_probe",
+    "row": ["c", "func", "", 8, 12]
+  }
+}

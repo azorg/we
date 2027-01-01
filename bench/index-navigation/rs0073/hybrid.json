@@ -1,0 +1,28 @@
+{
+  "revision": "77d6284e40a823a513f8f9f969394a8dfe648328",
+  "cross_manifest_sha256": "1d4dda6ab9dc782858b70c96aa9301ebfc7551939c3b756d5a890cff567e35e0",
+  "fixture": {
+    "path": "controls/spaced-operator.cpp",
+    "language": "cpp",
+    "source": "struct Arrow {\n  Arrow* operator ->() { return this; }\n};\n"
+  },
+  "keys": {
+    "rare": {"query": "Wrap", "anchors": [["pkg/markdown/wrap.go", "func", "Wrap", "", 8, 8]]},
+    "common": {"query": "init", "cross_anchors": "init"},
+    "absent": {"query": "Rs0073DoesNotExist", "anchors": []},
+    "substring": {"query": "libperf_prin", "cross_anchors": "libperf_prin"},
+    "same_name": {"query": "Close", "cross_anchors": "Close"},
+    "owner_http": {"query": "Close", "owner": "HTTPClient", "anchors": [["pkg/mcp/http.go", "method", "Close", "HTTPClient", 151, 156]]},
+    "owner_idle": {"query": "Close", "owner": "idleTimeoutReader", "anchors": [["pkg/mcp/http.go", "method", "Close", "idleTimeoutReader", 144, 148]]},
+    "owner_absent": {"query": "Close", "owner": "Rs0073NoSuchOwner", "anchors": []},
+    "nested_owner": {"query": "emit", "cross_anchors": "emit"},
+    "normalized_name": {"query": "operator->", "anchors": [["controls/spaced-operator.cpp", "method", "operator->", "Arrow", 2, 2]]},
+    "normalized_prefix": {"query": "operator", "anchors": [["controls/spaced-operator.cpp", "method", "operator->", "Arrow", 2, 2]]}
+  },
+  "profiles": {
+    "interfile": ["rare", "common", "absent", "substring", "same_name", "nested_owner", "owner_idle", "owner_absent", "owner_http", "normalized_name", "normalized_prefix"],
+    "repeated": ["owner_http", "owner_http", "same_name", "same_name", "rare", "rare", "normalized_name", "normalized_name", "common", "common", "absent"]
+  },
+  "blocks": 3,
+  "schedule_seed": 730073
+}

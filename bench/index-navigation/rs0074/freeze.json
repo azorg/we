@@ -1,0 +1,86 @@
+{
+  "files": {
+    "linux": {
+      "include/linux/linear_range.h": "026713855a629d26c515f426e4d3090b10fd79f096f8d4d614243bbbdf3fc091",
+      "include/linux/string.h": "4dbc380b35f81d4e3992abae48fbb23b4f392fd28f633d0d96114be166d5dfd5",
+      "lib/argv_split.c": "7ef3fe31c583e1e0d675e7eade7aa50bc5d3506c5ee706c77967776f4fdd5468",
+      "lib/cmdline.c": "ab8dea19d720ea8ea974a090e63f927ac7f8d2a37241732875b8b5abbbf1083e",
+      "lib/linear_ranges.c": "a32731df043412761ec05a2a763a475d7e192c1d29646d1da61099f441df416a",
+      "lib/tests/test_linear_ranges.c": "3146bc55a9d61bbc85187c1cd926d44cae6280446376e47b8255726f80124922",
+      "rust/kernel/num.rs": "dfc2a719a9bf8991ecc88f35fc32eb28708a2d10b93c2a2c6b5cb6f2298a0b59",
+      "rust/kernel/num/bounded.rs": "30a28245ec648aa2f98b1046e43935042aff1c8796e88632f061c705054baa63",
+      "rust/kernel/num/casts.rs": "a071dbc8c64fe511ac1a96c707c67a7a9e4f946e3bfea9fe9e32e9cfff8bea47",
+      "rust/kernel/time.rs": "04d6e2316fcc53c0c593dbba7d078c93ab629aeed65e511c88ec136519f712ae",
+      "rust/kernel/time/delay.rs": "36adc8377897527d0cb80fc0acdc45c57cc240c5969be6814db943ef4dd979da",
+      "rust/kernel/time/hrtimer.rs": "bd81965865317bdeca97ffe0305e9c5fb2b5f0485ddb5da05f88e624081625e7"
+    },
+    "we": {
+      "extensions/index-docs/doc.lua": "2ddc131b977abb27ff98f8cbd5d6dca440514f0548ed0d69d0e38554b8dc90e5",
+      "extensions/index-docs/main.lua": "54beb476581471b3c4aeb6cadeb4f3812e5905893984a0085d088efd887159aa",
+      "extensions/index-docs/main_test.lua": "0ad1c271eeee7d1df0ee5bde2b60e11f9e652e7d085241dd85e3bb0b10007bb7",
+      "extensions/index-docs/store.lua": "ef4d672526aa8198ea83a5679f9f7c2da9da482daac8f8dfdd7a57764ad59010",
+      "extensions/todo/doc.lua": "317df675e69632f41da5fe80ef9de62fdf049678e35b67ca12f8298b9cd8549c",
+      "extensions/todo/main.lua": "6523837bbe66cbc3e277d398110b64c702aa5ecc144ffa701f936122e71127b5",
+      "extensions/todo/main_test.lua": "0659dfef235ee9c2a9d2922da6e771ae163cabce820ea52425633e62360a7f74",
+      "extensions/todo/manifest.yaml": "3498fc0ca399ad76c911c27599bd1fbf0a45712485497bb3eb8b352e23d3a2d7",
+      "pkg/menu/doc.go": "556cfa5e660cbc10c716d2628fa0804eca26ad4267a89a12435ee3b0d1b5b6a1",
+      "pkg/menu/menu_test.go": "9032c97549d79cde9a95d54e9879328da8b4d2a3ac8869efc3279084c4df9de3",
+      "pkg/menu/session.go": "3eb606924d1fbe711e1506e632d77ed4c704d17609c7796bdcd6c8ef768fac9b",
+      "pkg/menu/source.go": "5c01850e5dd83c4dfb5976f2d8dae1571258b2edda276b9f88148737e4daed12",
+      "pkg/menu/tree.go": "01a4e49606a84fe6f6576e1e2ac7be58f022eef16204cafd6a165a31cfd9d85c",
+      "pkg/mermaid/canvas.go": "a3aca68f4b9e2ebd48ffe2e60ab1ca68b44625efc1adabbc3bbf6e5bb4942459",
+      "pkg/mermaid/doc.go": "a704b093f007ed127f7e0a5c992e2928d2dc14c67bd1822c2696d4a23dee3442",
+      "pkg/mermaid/mermaid_test.go": "bb0ac5670d30513906caeab5b6754365319c90343bd943259f398f5a3bc0ce4b",
+      "pkg/mermaid/sourcebox.go": "6df958f694a01bcdba408648e09fcbc55068543dabf537fd06eaaeee260b4e3b",
+      "pkg/mermaid/width.go": "25faa593a7e52ea39d222b157a7f21cc5c874135f48e1ffba8b21fbb962cb45d",
+      "pkg/textwidth/width.go": "0ba35c06883c453af18d9ee72a550ba3376a8311a9438a56b305fcf5e3f08075"
+    }
+  },
+  "line_counts": {
+    "linux": {
+      "include/linux/linear_range.h": 64,
+      "include/linux/string.h": 588,
+      "lib/argv_split.c": 95,
+      "lib/cmdline.c": 296,
+      "lib/linear_ranges.c": 312,
+      "lib/tests/test_linear_ranges.c": 220,
+      "rust/kernel/num.rs": 88,
+      "rust/kernel/num/bounded.rs": 1165,
+      "rust/kernel/num/casts.rs": 298,
+      "rust/kernel/time.rs": 582,
+      "rust/kernel/time/delay.rs": 86,
+      "rust/kernel/time/hrtimer.rs": 1120
+    },
+    "we": {
+      "extensions/index-docs/doc.lua": 104,
+      "extensions/index-docs/main.lua": 951,
+      "extensions/index-docs/main_test.lua": 177,
+      "extensions/index-docs/store.lua": 320,
+      "extensions/todo/doc.lua": 104,
+      "extensions/todo/main.lua": 492,
+      "extensions/todo/main_test.lua": 286,
+      "extensions/todo/manifest.yaml": 15,
+      "pkg/menu/doc.go": 13,
+      "pkg/menu/menu_test.go": 498,
+      "pkg/menu/session.go": 646,
+      "pkg/menu/source.go": 89,
+      "pkg/menu/tree.go": 401,
+      "pkg/mermaid/canvas.go": 612,
+      "pkg/mermaid/doc.go": 28,
+      "pkg/mermaid/mermaid_test.go": 378,
+      "pkg/mermaid/sourcebox.go": 133,
+      "pkg/mermaid/width.go": 56,
+      "pkg/textwidth/width.go": 292
+    }
+  },
+  "linux_archive_sha256": "8113b22d40f3b971283e134e5c666b3ad7f3874d9c1e9bbc0356ca3ff6cfc65e",
+  "linux_release": "7.3.11",
+  "pack_sha256": {
+    "README.md": "60e23cce90073b355cac2c2328fc711ed2acebc0838b3e2496248a2d582cc4a7",
+    "keys.json": "7bd0f2910e2f7a4c21473ca34bc677d440e705116f5a8807d492518128391098",
+    "preflight.py": "ca7126514ff46a6317da37d6fe6fed14b8c6d80e8b10fe8af0869c7290d9b041",
+    "tasks.json": "177e61e1754d3b9586140691894222b12d50d2bdc6a71d7162d39f080eb077e1"
+  },
+  "schema": 1,
+  "we_revision": "77d6284e40a823a513f8f9f969394a8dfe648328"
+}

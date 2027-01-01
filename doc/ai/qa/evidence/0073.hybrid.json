@@ -1,0 +1,2205 @@
+{
+  "b_fresh_before_and_after": true,
+  "blocks": [
+    {
+      "block": 1,
+      "counts": {
+        "equivalent_queries": 10,
+        "prefilter_path_misses": 1,
+        "queries": 11,
+        "vs_b_extra_row_count": 0,
+        "vs_b_missed_path_count": 1,
+        "vs_b_missed_row_count": 1,
+        "vs_scan_extra_row_count": 0,
+        "vs_scan_missed_path_count": 1,
+        "vs_scan_missed_row_count": 1
+      },
+      "profile": "interfile",
+      "schedule": [
+        "normalized_name",
+        "absent",
+        "rare",
+        "owner_idle",
+        "common",
+        "same_name",
+        "normalized_prefix",
+        "substring",
+        "nested_owner",
+        "owner_http",
+        "owner_absent"
+      ]
+    },
+    {
+      "block": 1,
+      "counts": {
+        "equivalent_queries": 9,
+        "prefilter_path_misses": 2,
+        "queries": 11,
+        "vs_b_extra_row_count": 0,
+        "vs_b_missed_path_count": 2,
+        "vs_b_missed_row_count": 2,
+        "vs_scan_extra_row_count": 0,
+        "vs_scan_missed_path_count": 2,
+        "vs_scan_missed_row_count": 2
+      },
+      "profile": "repeated",
+      "schedule": [
+        "owner_http",
+        "owner_http",
+        "same_name",
+        "same_name",
+        "rare",
+        "rare",
+        "normalized_name",
+        "normalized_name",
+        "common",
+        "common",
+        "absent"
+      ]
+    },
+    {
+      "block": 2,
+      "counts": {
+        "equivalent_queries": 10,
+        "prefilter_path_misses": 1,
+        "queries": 11,
+        "vs_b_extra_row_count": 0,
+        "vs_b_missed_path_count": 1,
+        "vs_b_missed_row_count": 1,
+        "vs_scan_extra_row_count": 0,
+        "vs_scan_missed_path_count": 1,
+        "vs_scan_missed_row_count": 1
+      },
+      "profile": "interfile",
+      "schedule": [
+        "owner_http",
+        "same_name",
+        "absent",
+        "common",
+        "nested_owner",
+        "normalized_name",
+        "rare",
+        "normalized_prefix",
+        "owner_idle",
+        "substring",
+        "owner_absent"
+      ]
+    },
+    {
+      "block": 2,
+      "counts": {
+        "equivalent_queries": 9,
+        "prefilter_path_misses": 2,
+        "queries": 11,
+        "vs_b_extra_row_count": 0,
+        "vs_b_missed_path_count": 2,
+        "vs_b_missed_row_count": 2,
+        "vs_scan_extra_row_count": 0,
+        "vs_scan_missed_path_count": 2,
+        "vs_scan_missed_row_count": 2
+      },
+      "profile": "repeated",
+      "schedule": [
+        "owner_http",
+        "owner_http",
+        "same_name",
+        "same_name",
+        "rare",
+        "rare",
+        "normalized_name",
+        "normalized_name",
+        "common",
+        "common",
+        "absent"
+      ]
+    },
+    {
+      "block": 3,
+      "counts": {
+        "equivalent_queries": 10,
+        "prefilter_path_misses": 1,
+        "queries": 11,
+        "vs_b_extra_row_count": 0,
+        "vs_b_missed_path_count": 1,
+        "vs_b_missed_row_count": 1,
+        "vs_scan_extra_row_count": 0,
+        "vs_scan_missed_path_count": 1,
+        "vs_scan_missed_row_count": 1
+      },
+      "profile": "interfile",
+      "schedule": [
+        "normalized_name",
+        "absent",
+        "owner_absent",
+        "substring",
+        "rare",
+        "nested_owner",
+        "owner_idle",
+        "common",
+        "owner_http",
+        "same_name",
+        "normalized_prefix"
+      ]
+    },
+    {
+      "block": 3,
+      "counts": {
+        "equivalent_queries": 9,
+        "prefilter_path_misses": 2,
+        "queries": 11,
+        "vs_b_extra_row_count": 0,
+        "vs_b_missed_path_count": 2,
+        "vs_b_missed_row_count": 2,
+        "vs_scan_extra_row_count": 0,
+        "vs_scan_missed_path_count": 2,
+        "vs_scan_missed_row_count": 2
+      },
+      "profile": "repeated",
+      "schedule": [
+        "owner_http",
+        "owner_http",
+        "same_name",
+        "same_name",
+        "rare",
+        "rare",
+        "normalized_name",
+        "normalized_name",
+        "common",
+        "common",
+        "absent"
+      ]
+    }
+  ],
+  "corpus": {
+    "controls/spaced-operator.cpp": {
+      "bytes": 58,
+      "language": "cpp",
+      "sha256": "78d3e4c463df67c1a2717bb751c3b65e920417c86f7e6dd2bc76e6c945960915"
+    },
+    "extensions/beep/main.lua": {
+      "bytes": 11237,
+      "language": "lua",
+      "sha256": "9df7b92cd211cc87170f9b4686c50ac648134c13ad495d0602b8d7db0ed0bfe6"
+    },
+    "extensions/conformance/main.lua": {
+      "bytes": 5957,
+      "language": "lua",
+      "sha256": "445c4662c163f7fc16d8ee565c5e0631841d8250e9666b3e56f26be5bbd1bcf2"
+    },
+    "extensions/index-c-family/main.lua": {
+      "bytes": 90301,
+      "language": "lua",
+      "sha256": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9"
+    },
+    "extensions/index-go/main.lua": {
+      "bytes": 41041,
+      "language": "lua",
+      "sha256": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223"
+    },
+    "extensions/index-lua/main.lua": {
+      "bytes": 30873,
+      "language": "lua",
+      "sha256": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71"
+    },
+    "extensions/index-rust/main.lua": {
+      "bytes": 34666,
+      "language": "lua",
+      "sha256": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b"
+    },
+    "pkg/markdown/math.go": {
+      "bytes": 12360,
+      "language": "go",
+      "sha256": "95c5a1496204caaeeff67adb376f41c342d3f1fbd9a0b77e936a373193150fb0"
+    },
+    "pkg/markdown/wrap.go": {
+      "bytes": 254,
+      "language": "go",
+      "sha256": "64c536631d8c098dc9a0f64da6cbfcb795df253cb67ec8b0ed026d2878e95a11"
+    },
+    "pkg/mcp/client.go": {
+      "bytes": 6625,
+      "language": "go",
+      "sha256": "51457a6abc241ff94885ce730e555f6f2b821091ec78d1e6983af2832823e6b7"
+    },
+    "pkg/mcp/config.go": {
+      "bytes": 4906,
+      "language": "go",
+      "sha256": "2040f9b467297f7bad014af3e3d6fa8d740c077f1af9092df184483ccec052e9"
+    },
+    "pkg/mcp/hash.go": {
+      "bytes": 1052,
+      "language": "go",
+      "sha256": "b0ae423d02483d0d74153e6ee0f96ab50c6a65f2721109a42b25cf89975115c0"
+    },
+    "pkg/mcp/http.go": {
+      "bytes": 10479,
+      "language": "go",
+      "sha256": "99c43725cb3682694dc3f37a10b7d04bfe4cfda1819921750286ff3ec4b3dfc0"
+    },
+    "pkg/mcp/interface.go": {
+      "bytes": 4068,
+      "language": "go",
+      "sha256": "ef56004538fd6eec5a8db600e7da6df7fde4682b024b02e6c620c0bd88a718bc"
+    },
+    "pkg/mcp/oauth.go": {
+      "bytes": 9222,
+      "language": "go",
+      "sha256": "794e8852bfa860ad8237989e51d2d007de157d07278f39778e37f3640763cb3b"
+    },
+    "pkg/mcp/resolve.go": {
+      "bytes": 1743,
+      "language": "go",
+      "sha256": "402dc8ac1ebc51c5740b75d48f6d5911684db56b937a71e52c828b32b4b66640"
+    },
+    "samples/rust/rust_driver_faux.rs": {
+      "bytes": 704,
+      "language": "rust",
+      "sha256": "0f93d6ef9a4fdc837911c5d4e2c6424c8bb1c5a24ad44860e8579488f18d19f7"
+    },
+    "samples/rust/rust_minimal.rs": {
+      "bytes": 1421,
+      "language": "rust",
+      "sha256": "d3dbcabad7ba6453e3977e72642b317b4d8b4546bb2d43a9cd3c88b069daee90"
+    },
+    "tools/lib/perf/tests/test-cpumap.c": {
+      "bytes": 795,
+      "language": "c",
+      "sha256": "59227ad136e5214fbc99ead4b6bc2308b2afea155f94671329f9f3eb041e88cc"
+    },
+    "tools/lib/perf/tests/test-threadmap.c": {
+      "bytes": 1595,
+      "language": "c",
+      "sha256": "71922a9365a5d1ccc7d6f6caa6c30dcdba534a571a7b2681e1f879e6e9e7b77e"
+    }
+  },
+  "cross_manifest_sha256": "1d4dda6ab9dc782858b70c96aa9301ebfc7551939c3b756d5a890cff567e35e0",
+  "files_per_provider": {
+    "c-family": 3,
+    "go": 9,
+    "lua": 6,
+    "rust": 2
+  },
+  "frozen_sha256": "1f9682828aa921c7ef35730f5b169f5b4313944864f31d2a1a7be5255fd5c2b1",
+  "go": "go version go1.27.4 linux/amd64",
+  "grep": "grep (GNU grep) 3.11",
+  "hashes": {
+    "analyzer": "18e0c2491bce0e8e2997e7733e2089cf8f1fb89a09a84ede608f88f93ab317a0",
+    "cross.go.in": "26cad0941f440c9a9afe94d83014830eac0f06193e74e5562ea89384fc788b6d",
+    "cross.py": "239a3e31f30cb74701c25d3aaaa5a4cc6e4fea7e67755c28ffbbc0b5edb5c804",
+    "hybrid.py": "081c2ab18028095b5d75906d69851fd2d77c624d357e57ca22956b5d8918cf74",
+    "outline.go.in": "c06393a5de7d730fa21833bf1375ba10c2119d29fe67b8453cd087fef739c77b",
+    "run.py": "b80f50176223653170a480066d85c53ef04698751025de9f8db45547a1da525f",
+    "we": "b5df47ea4f92b610f539de097b29c8da1a3bb96f0e5e86feb59335f2093dd4bf"
+  },
+  "keys": {
+    "absent": {
+      "anchors": [],
+      "query": "Rs0073DoesNotExist"
+    },
+    "common": {
+      "cross_anchors": "init",
+      "query": "init"
+    },
+    "nested_owner": {
+      "cross_anchors": "emit",
+      "query": "emit"
+    },
+    "normalized_name": {
+      "anchors": [
+        [
+          "controls/spaced-operator.cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "query": "operator->"
+    },
+    "normalized_prefix": {
+      "anchors": [
+        [
+          "controls/spaced-operator.cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "query": "operator"
+    },
+    "owner_absent": {
+      "anchors": [],
+      "owner": "Rs0073NoSuchOwner",
+      "query": "Close"
+    },
+    "owner_http": {
+      "anchors": [
+        [
+          "pkg/mcp/http.go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ]
+      ],
+      "owner": "HTTPClient",
+      "query": "Close"
+    },
+    "owner_idle": {
+      "anchors": [
+        [
+          "pkg/mcp/http.go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ]
+      ],
+      "owner": "idleTimeoutReader",
+      "query": "Close"
+    },
+    "rare": {
+      "anchors": [
+        [
+          "pkg/markdown/wrap.go",
+          "func",
+          "Wrap",
+          "",
+          8,
+          8
+        ]
+      ],
+      "query": "Wrap"
+    },
+    "same_name": {
+      "cross_anchors": "Close",
+      "query": "Close"
+    },
+    "substring": {
+      "cross_anchors": "libperf_prin",
+      "query": "libperf_prin"
+    }
+  },
+  "linux_release": "7.3.11",
+  "observations": {
+    "absent": {
+      "a_hits": [],
+      "a_paths": [],
+      "anchors": [],
+      "b_rows": [],
+      "f_rows": [],
+      "parsed_file_count": 0,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [],
+      "raw_text_only_paths": [],
+      "scan_rows": [],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": []
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": []
+      }
+    },
+    "common": {
+      "a_hits": [
+        [
+          "extensions/conformance/main.lua",
+          86
+        ],
+        [
+          "extensions/conformance/main.lua",
+          87
+        ],
+        [
+          "extensions/conformance/main.lua",
+          88
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          161
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          177
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          193
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          207
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          275
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          885
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          889
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          890
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          895
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1102
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1160
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1189
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1191
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1197
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1231
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1242
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1349
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1350
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1351
+        ],
+        [
+          "extensions/index-rust/main.lua",
+          267
+        ],
+        [
+          "extensions/index-rust/main.lua",
+          268
+        ],
+        [
+          "extensions/index-rust/main.lua",
+          269
+        ],
+        [
+          "extensions/index-rust/main.lua",
+          278
+        ],
+        [
+          "extensions/index-rust/main.lua",
+          285
+        ],
+        [
+          "pkg/mcp/client.go",
+          218
+        ],
+        [
+          "pkg/mcp/client.go",
+          232
+        ],
+        [
+          "pkg/mcp/client.go",
+          240
+        ],
+        [
+          "pkg/mcp/hash.go",
+          12
+        ],
+        [
+          "pkg/mcp/http.go",
+          322
+        ],
+        [
+          "pkg/mcp/http.go",
+          336
+        ],
+        [
+          "pkg/mcp/http.go",
+          344
+        ],
+        [
+          "pkg/mcp/interface.go",
+          57
+        ],
+        [
+          "pkg/mcp/interface.go",
+          96
+        ],
+        [
+          "samples/rust/rust_driver_faux.rs",
+          24
+        ],
+        [
+          "samples/rust/rust_minimal.rs",
+          30
+        ],
+        [
+          "samples/rust/rust_minimal.rs",
+          31
+        ],
+        [
+          "tools/lib/perf/tests/test-cpumap.c",
+          22
+        ],
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          25
+        ],
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          54
+        ]
+      ],
+      "a_paths": [
+        "extensions/conformance/main.lua",
+        "extensions/index-c-family/main.lua",
+        "extensions/index-rust/main.lua",
+        "pkg/mcp/client.go",
+        "pkg/mcp/hash.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go",
+        "samples/rust/rust_driver_faux.rs",
+        "samples/rust/rust_minimal.rs",
+        "tools/lib/perf/tests/test-cpumap.c",
+        "tools/lib/perf/tests/test-threadmap.c"
+      ],
+      "anchors": [
+        [
+          "samples/rust/rust_minimal.rs",
+          "rust",
+          "method",
+          "init",
+          "RustMinimal",
+          30,
+          48
+        ],
+        [
+          "samples/rust/rust_driver_faux.rs",
+          "rust",
+          "method",
+          "init",
+          "SampleModule",
+          24,
+          33
+        ]
+      ],
+      "b_rows": [
+        [
+          "extensions/index-c-family/main.lua",
+          "lua",
+          "func",
+          "initializer_entry",
+          "analyze",
+          1191,
+          1206
+        ],
+        [
+          "samples/rust/rust_driver_faux.rs",
+          "rust",
+          "method",
+          "init",
+          "SampleModule",
+          24,
+          33
+        ],
+        [
+          "samples/rust/rust_minimal.rs",
+          "rust",
+          "method",
+          "init",
+          "RustMinimal",
+          30,
+          48
+        ]
+      ],
+      "f_rows": [
+        [
+          "extensions/index-c-family/main.lua",
+          "lua",
+          "func",
+          "initializer_entry",
+          "analyze",
+          1191,
+          1206
+        ],
+        [
+          "samples/rust/rust_driver_faux.rs",
+          "rust",
+          "method",
+          "init",
+          "SampleModule",
+          24,
+          33
+        ],
+        [
+          "samples/rust/rust_minimal.rs",
+          "rust",
+          "method",
+          "init",
+          "RustMinimal",
+          30,
+          48
+        ]
+      ],
+      "parsed_file_count": 11,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "extensions/index-c-family/main.lua",
+        "samples/rust/rust_driver_faux.rs",
+        "samples/rust/rust_minimal.rs"
+      ],
+      "raw_text_only_paths": [
+        "extensions/conformance/main.lua",
+        "extensions/index-rust/main.lua",
+        "pkg/mcp/client.go",
+        "pkg/mcp/hash.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go",
+        "tools/lib/perf/tests/test-cpumap.c",
+        "tools/lib/perf/tests/test-threadmap.c"
+      ],
+      "scan_rows": [
+        [
+          "extensions/index-c-family/main.lua",
+          "lua",
+          "func",
+          "initializer_entry",
+          "analyze",
+          1191,
+          1206
+        ],
+        [
+          "samples/rust/rust_driver_faux.rs",
+          "rust",
+          "method",
+          "init",
+          "SampleModule",
+          24,
+          33
+        ],
+        [
+          "samples/rust/rust_minimal.rs",
+          "rust",
+          "method",
+          "init",
+          "RustMinimal",
+          30,
+          48
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "extensions/index-c-family/main.lua",
+          "samples/rust/rust_driver_faux.rs",
+          "samples/rust/rust_minimal.rs"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "extensions/index-c-family/main.lua",
+          "samples/rust/rust_driver_faux.rs",
+          "samples/rust/rust_minimal.rs"
+        ]
+      }
+    },
+    "nested_owner": {
+      "a_hits": [
+        [
+          "extensions/index-c-family/main.lua",
+          283
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          409
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          953
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          963
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1087
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1398
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1400
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1411
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1429
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1566
+        ],
+        [
+          "extensions/index-go/main.lua",
+          32
+        ],
+        [
+          "extensions/index-go/main.lua",
+          51
+        ],
+        [
+          "extensions/index-go/main.lua",
+          71
+        ],
+        [
+          "extensions/index-go/main.lua",
+          105
+        ],
+        [
+          "extensions/index-go/main.lua",
+          127
+        ],
+        [
+          "extensions/index-go/main.lua",
+          152
+        ],
+        [
+          "extensions/index-go/main.lua",
+          159
+        ],
+        [
+          "extensions/index-go/main.lua",
+          172
+        ],
+        [
+          "extensions/index-go/main.lua",
+          174
+        ],
+        [
+          "extensions/index-go/main.lua",
+          231
+        ],
+        [
+          "extensions/index-go/main.lua",
+          370
+        ],
+        [
+          "extensions/index-go/main.lua",
+          406
+        ],
+        [
+          "extensions/index-go/main.lua",
+          504
+        ],
+        [
+          "extensions/index-go/main.lua",
+          610
+        ]
+      ],
+      "a_paths": [
+        "extensions/index-c-family/main.lua",
+        "extensions/index-go/main.lua"
+      ],
+      "anchors": [
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "lexer",
+          32,
+          34
+        ],
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "parse_go",
+          231,
+          245
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "analyze",
+          953,
+          962
+        ]
+      ],
+      "b_rows": [
+        [
+          "extensions/index-c-family/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "analyze",
+          953,
+          962
+        ],
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "lexer",
+          32,
+          34
+        ],
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "parse_go",
+          231,
+          245
+        ]
+      ],
+      "f_rows": [
+        [
+          "extensions/index-c-family/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "analyze",
+          953,
+          962
+        ],
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "lexer",
+          32,
+          34
+        ],
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "parse_go",
+          231,
+          245
+        ]
+      ],
+      "parsed_file_count": 2,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "extensions/index-c-family/main.lua",
+        "extensions/index-go/main.lua"
+      ],
+      "raw_text_only_paths": [],
+      "scan_rows": [
+        [
+          "extensions/index-c-family/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "analyze",
+          953,
+          962
+        ],
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "lexer",
+          32,
+          34
+        ],
+        [
+          "extensions/index-go/main.lua",
+          "lua",
+          "func",
+          "emit",
+          "parse_go",
+          231,
+          245
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "extensions/index-c-family/main.lua",
+          "extensions/index-go/main.lua"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "extensions/index-c-family/main.lua",
+          "extensions/index-go/main.lua"
+        ]
+      }
+    },
+    "normalized_name": {
+      "a_hits": [
+        [
+          "extensions/index-c-family/main.lua",
+          1136
+        ]
+      ],
+      "a_paths": [
+        "extensions/index-c-family/main.lua"
+      ],
+      "anchors": [
+        [
+          "controls/spaced-operator.cpp",
+          "cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "b_rows": [
+        [
+          "controls/spaced-operator.cpp",
+          "cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "f_rows": [],
+      "parsed_file_count": 1,
+      "pre_filter_missed_path_count": 1,
+      "pre_filter_missed_paths": [
+        "controls/spaced-operator.cpp"
+      ],
+      "pre_filter_structural_paths": [
+        "controls/spaced-operator.cpp"
+      ],
+      "raw_text_only_paths": [
+        "extensions/index-c-family/main.lua"
+      ],
+      "scan_rows": [
+        [
+          "controls/spaced-operator.cpp",
+          "cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 1,
+        "missed_paths": [
+          "controls/spaced-operator.cpp"
+        ],
+        "missed_row_count": 1,
+        "missed_rows": [
+          [
+            "controls/spaced-operator.cpp",
+            "cpp",
+            "method",
+            "operator->",
+            "Arrow",
+            2,
+            2
+          ]
+        ],
+        "required_paths": [
+          "controls/spaced-operator.cpp"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 1,
+        "missed_paths": [
+          "controls/spaced-operator.cpp"
+        ],
+        "missed_row_count": 1,
+        "missed_rows": [
+          [
+            "controls/spaced-operator.cpp",
+            "cpp",
+            "method",
+            "operator->",
+            "Arrow",
+            2,
+            2
+          ]
+        ],
+        "required_paths": [
+          "controls/spaced-operator.cpp"
+        ]
+      }
+    },
+    "normalized_prefix": {
+      "a_hits": [
+        [
+          "controls/spaced-operator.cpp",
+          2
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1135
+        ],
+        [
+          "extensions/index-c-family/main.lua",
+          1136
+        ]
+      ],
+      "a_paths": [
+        "controls/spaced-operator.cpp",
+        "extensions/index-c-family/main.lua"
+      ],
+      "anchors": [
+        [
+          "controls/spaced-operator.cpp",
+          "cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "b_rows": [
+        [
+          "controls/spaced-operator.cpp",
+          "cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "f_rows": [
+        [
+          "controls/spaced-operator.cpp",
+          "cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "parsed_file_count": 2,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "controls/spaced-operator.cpp"
+      ],
+      "raw_text_only_paths": [
+        "extensions/index-c-family/main.lua"
+      ],
+      "scan_rows": [
+        [
+          "controls/spaced-operator.cpp",
+          "cpp",
+          "method",
+          "operator->",
+          "Arrow",
+          2,
+          2
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "controls/spaced-operator.cpp"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "controls/spaced-operator.cpp"
+        ]
+      }
+    },
+    "owner_absent": {
+      "a_hits": [
+        [
+          "pkg/markdown/math.go",
+          316
+        ],
+        [
+          "pkg/markdown/math.go",
+          345
+        ],
+        [
+          "pkg/mcp/client.go",
+          24
+        ],
+        [
+          "pkg/mcp/client.go",
+          92
+        ],
+        [
+          "pkg/mcp/client.go",
+          105
+        ],
+        [
+          "pkg/mcp/client.go",
+          106
+        ],
+        [
+          "pkg/mcp/client.go",
+          113
+        ],
+        [
+          "pkg/mcp/client.go",
+          124
+        ],
+        [
+          "pkg/mcp/http.go",
+          144
+        ],
+        [
+          "pkg/mcp/http.go",
+          150
+        ],
+        [
+          "pkg/mcp/http.go",
+          151
+        ],
+        [
+          "pkg/mcp/http.go",
+          192
+        ],
+        [
+          "pkg/mcp/http.go",
+          211
+        ],
+        [
+          "pkg/mcp/interface.go",
+          105
+        ],
+        [
+          "pkg/mcp/interface.go",
+          106
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          98
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          113
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          136
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          261
+        ]
+      ],
+      "a_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "anchors": [],
+      "b_rows": [],
+      "f_rows": [],
+      "parsed_file_count": 5,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go"
+      ],
+      "raw_text_only_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "scan_rows": [],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": []
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": []
+      }
+    },
+    "owner_http": {
+      "a_hits": [
+        [
+          "pkg/markdown/math.go",
+          316
+        ],
+        [
+          "pkg/markdown/math.go",
+          345
+        ],
+        [
+          "pkg/mcp/client.go",
+          24
+        ],
+        [
+          "pkg/mcp/client.go",
+          92
+        ],
+        [
+          "pkg/mcp/client.go",
+          105
+        ],
+        [
+          "pkg/mcp/client.go",
+          106
+        ],
+        [
+          "pkg/mcp/client.go",
+          113
+        ],
+        [
+          "pkg/mcp/client.go",
+          124
+        ],
+        [
+          "pkg/mcp/http.go",
+          144
+        ],
+        [
+          "pkg/mcp/http.go",
+          150
+        ],
+        [
+          "pkg/mcp/http.go",
+          151
+        ],
+        [
+          "pkg/mcp/http.go",
+          192
+        ],
+        [
+          "pkg/mcp/http.go",
+          211
+        ],
+        [
+          "pkg/mcp/interface.go",
+          105
+        ],
+        [
+          "pkg/mcp/interface.go",
+          106
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          98
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          113
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          136
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          261
+        ]
+      ],
+      "a_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "anchors": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ]
+      ],
+      "b_rows": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ]
+      ],
+      "f_rows": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ]
+      ],
+      "parsed_file_count": 5,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go"
+      ],
+      "raw_text_only_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "scan_rows": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/mcp/http.go"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/mcp/http.go"
+        ]
+      }
+    },
+    "owner_idle": {
+      "a_hits": [
+        [
+          "pkg/markdown/math.go",
+          316
+        ],
+        [
+          "pkg/markdown/math.go",
+          345
+        ],
+        [
+          "pkg/mcp/client.go",
+          24
+        ],
+        [
+          "pkg/mcp/client.go",
+          92
+        ],
+        [
+          "pkg/mcp/client.go",
+          105
+        ],
+        [
+          "pkg/mcp/client.go",
+          106
+        ],
+        [
+          "pkg/mcp/client.go",
+          113
+        ],
+        [
+          "pkg/mcp/client.go",
+          124
+        ],
+        [
+          "pkg/mcp/http.go",
+          144
+        ],
+        [
+          "pkg/mcp/http.go",
+          150
+        ],
+        [
+          "pkg/mcp/http.go",
+          151
+        ],
+        [
+          "pkg/mcp/http.go",
+          192
+        ],
+        [
+          "pkg/mcp/http.go",
+          211
+        ],
+        [
+          "pkg/mcp/interface.go",
+          105
+        ],
+        [
+          "pkg/mcp/interface.go",
+          106
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          98
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          113
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          136
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          261
+        ]
+      ],
+      "a_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "anchors": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ]
+      ],
+      "b_rows": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ]
+      ],
+      "f_rows": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ]
+      ],
+      "parsed_file_count": 5,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go"
+      ],
+      "raw_text_only_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "scan_rows": [
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/mcp/http.go"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/mcp/http.go"
+        ]
+      }
+    },
+    "rare": {
+      "a_hits": [
+        [
+          "extensions/beep/main.lua",
+          177
+        ],
+        [
+          "pkg/markdown/wrap.go",
+          7
+        ],
+        [
+          "pkg/markdown/wrap.go",
+          8
+        ]
+      ],
+      "a_paths": [
+        "extensions/beep/main.lua",
+        "pkg/markdown/wrap.go"
+      ],
+      "anchors": [
+        [
+          "pkg/markdown/wrap.go",
+          "go",
+          "func",
+          "Wrap",
+          "",
+          8,
+          8
+        ]
+      ],
+      "b_rows": [
+        [
+          "pkg/markdown/wrap.go",
+          "go",
+          "func",
+          "Wrap",
+          "",
+          8,
+          8
+        ]
+      ],
+      "f_rows": [
+        [
+          "pkg/markdown/wrap.go",
+          "go",
+          "func",
+          "Wrap",
+          "",
+          8,
+          8
+        ]
+      ],
+      "parsed_file_count": 2,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "pkg/markdown/wrap.go"
+      ],
+      "raw_text_only_paths": [
+        "extensions/beep/main.lua"
+      ],
+      "scan_rows": [
+        [
+          "pkg/markdown/wrap.go",
+          "go",
+          "func",
+          "Wrap",
+          "",
+          8,
+          8
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/markdown/wrap.go"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/markdown/wrap.go"
+        ]
+      }
+    },
+    "same_name": {
+      "a_hits": [
+        [
+          "pkg/markdown/math.go",
+          316
+        ],
+        [
+          "pkg/markdown/math.go",
+          345
+        ],
+        [
+          "pkg/mcp/client.go",
+          24
+        ],
+        [
+          "pkg/mcp/client.go",
+          92
+        ],
+        [
+          "pkg/mcp/client.go",
+          105
+        ],
+        [
+          "pkg/mcp/client.go",
+          106
+        ],
+        [
+          "pkg/mcp/client.go",
+          113
+        ],
+        [
+          "pkg/mcp/client.go",
+          124
+        ],
+        [
+          "pkg/mcp/http.go",
+          144
+        ],
+        [
+          "pkg/mcp/http.go",
+          150
+        ],
+        [
+          "pkg/mcp/http.go",
+          151
+        ],
+        [
+          "pkg/mcp/http.go",
+          192
+        ],
+        [
+          "pkg/mcp/http.go",
+          211
+        ],
+        [
+          "pkg/mcp/interface.go",
+          105
+        ],
+        [
+          "pkg/mcp/interface.go",
+          106
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          98
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          113
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          136
+        ],
+        [
+          "pkg/mcp/oauth.go",
+          261
+        ]
+      ],
+      "a_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "anchors": [
+        [
+          "pkg/mcp/client.go",
+          "go",
+          "method",
+          "Close",
+          "StdioClient",
+          106,
+          129
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ]
+      ],
+      "b_rows": [
+        [
+          "pkg/mcp/client.go",
+          "go",
+          "method",
+          "Close",
+          "StdioClient",
+          106,
+          129
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ],
+        [
+          "pkg/mcp/interface.go",
+          "go",
+          "method",
+          "Close",
+          "Client",
+          106,
+          106
+        ]
+      ],
+      "f_rows": [
+        [
+          "pkg/mcp/client.go",
+          "go",
+          "method",
+          "Close",
+          "StdioClient",
+          106,
+          129
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ],
+        [
+          "pkg/mcp/interface.go",
+          "go",
+          "method",
+          "Close",
+          "Client",
+          106,
+          106
+        ]
+      ],
+      "parsed_file_count": 5,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "pkg/mcp/client.go",
+        "pkg/mcp/http.go",
+        "pkg/mcp/interface.go"
+      ],
+      "raw_text_only_paths": [
+        "pkg/markdown/math.go",
+        "pkg/mcp/oauth.go"
+      ],
+      "scan_rows": [
+        [
+          "pkg/mcp/client.go",
+          "go",
+          "method",
+          "Close",
+          "StdioClient",
+          106,
+          129
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "HTTPClient",
+          151,
+          156
+        ],
+        [
+          "pkg/mcp/http.go",
+          "go",
+          "method",
+          "Close",
+          "idleTimeoutReader",
+          144,
+          148
+        ],
+        [
+          "pkg/mcp/interface.go",
+          "go",
+          "method",
+          "Close",
+          "Client",
+          106,
+          106
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/mcp/client.go",
+          "pkg/mcp/http.go",
+          "pkg/mcp/interface.go"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "pkg/mcp/client.go",
+          "pkg/mcp/http.go",
+          "pkg/mcp/interface.go"
+        ]
+      }
+    },
+    "substring": {
+      "a_hits": [
+        [
+          "tools/lib/perf/tests/test-cpumap.c",
+          8
+        ],
+        [
+          "tools/lib/perf/tests/test-cpumap.c",
+          22
+        ],
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          8
+        ],
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          54
+        ]
+      ],
+      "a_paths": [
+        "tools/lib/perf/tests/test-cpumap.c",
+        "tools/lib/perf/tests/test-threadmap.c"
+      ],
+      "anchors": [
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ],
+        [
+          "tools/lib/perf/tests/test-cpumap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ]
+      ],
+      "b_rows": [
+        [
+          "tools/lib/perf/tests/test-cpumap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ],
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ]
+      ],
+      "f_rows": [
+        [
+          "tools/lib/perf/tests/test-cpumap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ],
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ]
+      ],
+      "parsed_file_count": 2,
+      "pre_filter_missed_path_count": 0,
+      "pre_filter_missed_paths": [],
+      "pre_filter_structural_paths": [
+        "tools/lib/perf/tests/test-cpumap.c",
+        "tools/lib/perf/tests/test-threadmap.c"
+      ],
+      "raw_text_only_paths": [],
+      "scan_rows": [
+        [
+          "tools/lib/perf/tests/test-cpumap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ],
+        [
+          "tools/lib/perf/tests/test-threadmap.c",
+          "c",
+          "func",
+          "libperf_print",
+          "",
+          8,
+          12
+        ]
+      ],
+      "vs_b": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "tools/lib/perf/tests/test-cpumap.c",
+          "tools/lib/perf/tests/test-threadmap.c"
+        ]
+      },
+      "vs_scan": {
+        "extra_row_count": 0,
+        "extra_rows": [],
+        "missed_path_count": 0,
+        "missed_paths": [],
+        "missed_row_count": 0,
+        "missed_rows": [],
+        "required_paths": [
+          "tools/lib/perf/tests/test-cpumap.c",
+          "tools/lib/perf/tests/test-threadmap.c"
+        ]
+      }
+    }
+  },
+  "platform": [
+    "Linux",
+    "x86_64"
+  ],
+  "providers": {
+    "c-family": {
+      "main.lua": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9",
+      "manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "go": {
+      "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+      "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+      "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+    },
+    "lua": {
+      "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+      "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "rust": {
+      "main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+      "manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    }
+  },
+  "python": "3.13.5",
+  "records_in_b": 326,
+  "revision": "77d6284e40a823a513f8f9f969394a8dfe648328",
+  "standalone_store_absent": true,
+  "status": "not_equivalent",
+  "study": "RS-0073 A/F offline",
+  "timing": {
+    "reason": "Correctness-only pilot; no session, warm/cold, memory or disk comparisons.",
+    "status": "not_measured"
+  },
+  "totals": {
+    "equivalent_queries": 57,
+    "prefilter_path_misses": 9,
+    "queries": 66,
+    "vs_b_extra_row_count": 0,
+    "vs_b_missed_path_count": 9,
+    "vs_b_missed_row_count": 9,
+    "vs_scan_extra_row_count": 0,
+    "vs_scan_missed_path_count": 9,
+    "vs_scan_missed_row_count": 9
+  },
+  "utc": "2027-01-01T22:23:39+00:00"
+}

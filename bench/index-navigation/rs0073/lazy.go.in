@@ -1,0 +1,180 @@
+// File: "lazy.go.in"
+
+package main
+
+import (
+	"bufio"
+	"crypto/sha256"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"path/filepath"
+	"strings"
+
+	lua "github.com/yuin/gopher-lua"
+)
+
+type fixture struct {
+	Language string `json:"language"`
+	Provider string `json:"provider"`
+}
+
+type slot struct {
+	Digest  [32]byte `json:"digest"`
+	Outline reply    `json:"outline"`
+}
+
+type answer struct {
+	Status string  `json:"status"`
+	Rows   [][]any `json:"rows"`
+	Hit    bool    `json:"hit"`
+}
+
+type analyzer struct {
+	vm *lua.LState
+	fn lua.LValue
+}
+
+func save(path string, entry slot) error {
+	f, err := os.CreateTemp(filepath.Dir(path), "pending-")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	err = json.NewEncoder(f).Encode(entry)
+	if closeErr := f.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), path)
+}
+
+func serve(arm, store, manifest, namespace string, input io.Reader, output io.Writer) error {
+	var files map[string]fixture
+	if err := json.Unmarshal([]byte(mustRead(manifest)), &files); err != nil {
+		return err
+	}
+	memory := make(map[string]slot)
+	engines := make(map[string]analyzer)
+	defer func() {
+		for _, engine := range engines {
+			engine.vm.Close()
+		}
+	}()
+	if arm == "E" {
+		if err := os.MkdirAll(store, 0700); err != nil {
+			return err
+		}
+	}
+	enc := json.NewEncoder(output)
+	requests := bufio.NewScanner(input)
+	for requests.Scan() {
+		path := requests.Text()
+		file, ok := files[path]
+		if !ok {
+			return errors.New("query outside frozen manifest")
+		}
+		src, err := os.ReadFile(path)
+		if errors.Is(err, os.ErrNotExist) {
+			if err := enc.Encode(answer{Status: "missing", Rows: [][]any{}}); err != nil {
+				return err
+			}
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		var digest [32]byte
+		var entry slot
+		var hit bool
+		var diskPath string
+		if arm != "C" {
+			digest = sha256.Sum256(src)
+		}
+		switch arm {
+		case "D":
+			entry, hit = memory[path]
+		case "E":
+			id := sha256.Sum256([]byte(namespace + "\x00" + file.Language + "\x00" + path))
+			diskPath = filepath.Join(store, fmt.Sprintf("%x.json", id))
+			raw, err := os.ReadFile(diskPath)
+			switch {
+			case err == nil:
+				if err := json.Unmarshal(raw, &entry); err != nil {
+					return err
+				}
+				hit = true
+			case !errors.Is(err, os.ErrNotExist):
+				return err
+			}
+		}
+		hit = hit && entry.Digest == digest
+		if !hit {
+			engine, ok := engines[file.Language]
+			if !ok {
+				vm, fn, err := prepareAnalyzer(file.Language, file.Provider)
+				if err != nil {
+					return err
+				}
+				engine = analyzer{vm: vm, fn: fn}
+				engines[file.Language] = engine
+			}
+			out, err := parseSource(engine.vm, engine.fn, file.Language, string(src))
+			if err != nil {
+				return err
+			}
+			if out.Status != "complete" {
+				return fmt.Errorf("incomplete outline: %s", out.Status)
+			}
+			entry = slot{Digest: digest, Outline: out}
+			switch arm {
+			case "D":
+				memory[path] = entry
+			case "E":
+				if err := save(diskPath, entry); err != nil {
+					return err
+				}
+			}
+		}
+		if err := enc.Encode(answer{Status: entry.Outline.Status, Rows: entry.Outline.Rows, Hit: hit}); err != nil {
+			return err
+		}
+	}
+	if err := requests.Err(); err != nil {
+		return err
+	}
+	// On Linux VmHWM counts this address space, unlike getrusage's inherited
+	// high-water floor after fork/exec from the Python driver.
+	status, err := os.ReadFile("/proc/self/status")
+	if err != nil {
+		return err
+	}
+	_, rest, found := strings.Cut(string(status), "\nVmHWM:")
+	if !found {
+		return errors.New("missing Linux VmHWM")
+	}
+	var peak int64
+	if _, err := fmt.Sscanf(rest, "%d", &peak); err != nil || peak <= 0 {
+		return errors.New("invalid Linux VmHWM")
+	}
+	return enc.Encode(struct {
+		PeakRSSKiB int64 `json:"peak_rss_kib"`
+	}{peak})
+}
+
+func main() {
+	if len(os.Args) != 5 || (os.Args[1] != "C" && os.Args[1] != "D" && os.Args[1] != "E") {
+		fmt.Fprintln(os.Stderr, "usage: lazy C|D|E STORE MANIFEST NAMESPACE")
+		os.Exit(2)
+	}
+	if err := serve(os.Args[1], os.Args[2], os.Args[3], os.Args[4], os.Stdin, os.Stdout); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+// EOF: "lazy.go.in"
