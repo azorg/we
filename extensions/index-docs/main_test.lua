@@ -10,13 +10,18 @@ end
 -- classify resolves the analyzer language from the owned extensions only.
 function Test_Docs_Classify()
   eq(hooks.classify("README.md"), "markdown", "md")
+  eq(hooks.classify("GUIDE.markdown"), "markdown", "markdown")
+  eq(hooks.classify("components.mdx"), "markdown", "mdx")
+  for _, section in ipairs({"2", "4", "6", "9"}) do
+    eq(hooks.classify("doc/tool." .. section), "man", "man " .. section)
+  end
   eq(hooks.classify("notes.TXT"), "txt", "uppercase txt")
   eq(hooks.classify("doc/we.1"), "man", "man 1")
   eq(hooks.classify("doc/we.8"), "man", "man 8")
   eq(hooks.classify("main.go"), nil, "foreign extension")
   eq(hooks.classify("Makefile"), nil, "no extension")
   eq(hooks.classify(nil), nil, "non-string")
-  eq(table.concat(hooks.extensions(), ","), "1,3,5,7,8,md,txt", "extensions")
+  eq(table.concat(hooks.extensions(), ","), "1,2,3,4,5,6,7,8,9,markdown,md,mdx,txt", "extensions")
   eq(hooks.version, tostring(hooks.version), "version is a string")
   eq(hooks.max_rows, 220000, "max rows")
 end
@@ -93,6 +98,23 @@ function Test_Docs_Markdown()
   local ok = pcall(hooks.normalize_rows,
     {{kind = "section", name = "x", start = 2, ["end"] = 1, level = 2}})
   eq(ok, false, "reversed range rejected")
+end
+
+-- JSX component markup does not hide the next Markdown heading in MDX.
+function Test_Docs_MDX()
+  local path = "components.mdx"
+  local status, rows = hooks.analyze(hooks.classify(path), [[
+# Components
+
+<Note tone={"info"}>
+  <Badge />
+</Note>
+
+## Usage
+]], 100, path)
+  eq(status, "complete", "MDX status")
+  eq(#rows, 3, "MDX row count")
+  eq(rows[3].name, "Usage", "heading after JSX")
 end
 
 -- TXT and man files yield one document row; registration is host gated.

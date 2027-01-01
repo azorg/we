@@ -1,0 +1,8 @@
+Ревизия 27314d23 + новый регресс-тест, до правки провайдеров.
+Команда: go test ./internal/cmd -run 'TestExtIndexRustItemKinds|TestExtIndexDocsExtensions|TestExtIndexPythonStubs|TestExtIndexCFamilyHeaders' -count=1
+Код выхода: 1.
+
+--- FAIL: TestExtIndexPythonStubs (0.01s)
+    ext_index_more_decl_test.go:90: python build = {Root:/tmp/TestExtIndexPythonStubs1748013908/002 Action:build Files:0 Records:0 DBBytes:36864 Contract:1 Stale:false Partial:false Warnings:[] Providers:[{ID:python Status:complete Message: Files:0 Records:0 DBBytes:36864 State: Warnings:[]}]}, partial=false; want 1 complete files
+    ext_index_more_decl_test.go:93: stub.pyi: found 0 func records for "helper", want one
+    ext_index_more_decl_test.go:94: stub.pyi: found 0 class records for "Shape", want one

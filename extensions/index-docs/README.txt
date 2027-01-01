@@ -2,7 +2,7 @@ Workspace index provider for documentation
 
 The index-docs extension is the workspace index provider for documentation.
 It declares the docs index provider (provides.index, contract 1) for
-Markdown (.md), TXT (.txt) and man pages (.1, .3, .5, .7, .8)
+Markdown (.md, .markdown, .mdx), TXT (.txt) and man pages (.1–.9)
 and implements the index contract operations build, query and status
 through the host we.index API. The documentation analyzer is owned by the
 extension, so the core of we keeps no Markdown, TXT or man index code.
@@ -10,7 +10,7 @@ extension, so the core of we keeps no Markdown, TXT or man index code.
 Provider contract
 
 - build scans the workspace with we.index.workspace.scan for the owned
-  extensions (md, txt, 1, 3, 5, 7, 8), fingerprints every file
+  extensions (md, markdown, mdx, txt, 1 through 9), fingerprints every file
   with we.index.workspace.fingerprint, compares the result with the private
   we.index.db database and re-analyzes only changed files.
 - query synchronizes the database on demand and answers docs, search,
@@ -37,7 +37,8 @@ optional closing hashes) and setext headings (=== and --- underlines) are
 recognized outside fenced code blocks; a fence is closed only by a marker of
 the same character and at least the same length. A section starts at its
 heading line and ends on the line before the next heading of the same or a
-higher level, or on the last line. TXT and man files produce a single document
+higher level, or on the last line. MDX uses the same heading and code fence
+rules; the analyzer does not parse or validate JSX. TXT and man files produce a single document
 entry whose title is the first non-empty line truncated to 120 characters
 (falling back to the basename). An unclosed Markdown code fence marks the
 file partial.
@@ -83,10 +84,12 @@ tests run the provider end to end through the index facade.
 Описание
 
 index-docs — index-провайдер рабочего пространства для документации:
-объявляет провайдера docs (контракт 1) для Markdown (.md), TXT (.txt)
-и man-страниц (.1, .3, .5, .7, .8) и реализует операции build,
+объявляет провайдера docs (контракт 1) для Markdown (.md, .markdown,
+.mdx), TXT (.txt) и man-страниц (.1–.9) и реализует операции build,
 query и status через API we.index. Анализатор принадлежит расширению,
-поэтому ядро we не содержит кода индексации Markdown, TXT и man. Приватная
+поэтому ядро we не содержит кода индексации Markdown, TXT и man. В MDX
+действуют правила Markdown для заголовков и блоков кода; JSX не разбирается.
+Приватная
 база провайдера публикует поколение одной транзакцией с признаком
 building/ready; незакрытый блок кода в Markdown помечает файл partial,
 симлинки, секретные и бинарные файлы не индексируются, права проверяются в

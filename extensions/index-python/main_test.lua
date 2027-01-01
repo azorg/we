@@ -10,12 +10,13 @@ end
 -- classify resolves the analyzer language from the owned extension only.
 function Test_Python_Classify()
   eq(hooks.classify("pkg/mod.py"), "python", "py")
+  eq(hooks.classify("stub.pyi"), "python", "pyi")
   eq(hooks.classify("A.PY"), "python", "uppercase")
   eq(hooks.classify("Makefile"), nil, "no extension")
   eq(hooks.classify("main.go"), nil, "foreign extension")
   eq(hooks.classify(nil), nil, "non-string")
   local exts = hooks.extensions()
-  eq(table.concat(exts, ","), "py", "extensions")
+  eq(table.concat(exts, ","), "py,pyi", "extensions")
   eq(hooks.version, tostring(hooks.version), "version is a string")
   eq(hooks.max_rows, 220000, "max rows")
 end
@@ -46,6 +47,20 @@ function Test_Python_LinesAndRows()
   eq(ok, false, "reversed range rejected")
   ok = pcall(hooks.normalize_rows, {{"func", "x", "", 0, 1}})
   eq(ok, false, "zero start rejected")
+end
+
+-- Ellipsis suites complete both typed function and class stubs.
+function Test_Python_Stubs()
+  local status, rows = hooks.analyze(hooks.classify("stub.pyi"),
+    "def helper(x: int) -> int: ...\nclass Shape: ...\n", 100)
+  eq(status, "complete", "stub status")
+  eq(#rows, 2, "stub row count")
+  eq(rows[1][1], "func", "function kind")
+  eq(rows[1][2], "helper", "function name")
+  eq(rows[1][5], 1, "function end")
+  eq(rows[2][1], "class", "class kind")
+  eq(rows[2][2], "Shape", "class name")
+  eq(rows[2][5], 2, "class end")
 end
 
 -- Registration is gated on the host index API and exposes the contract ops.

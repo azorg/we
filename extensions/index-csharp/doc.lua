@@ -7,7 +7,7 @@ The `index-csharp` extension is the reference workspace index provider for the
 `csharp` language. It declares the `csharp` index provider (`provides.index`,
 contract 1) for the `.cs` extension and implements the index contract
 operations `build`, `query` and `status` through the host `we.index` API. The
-C# analyzer is embedded verbatim in `main.lua`, so the extension owns its
+C# analyzer is embedded in `main.lua`, so the extension owns its
 language schema and the core of `we` keeps no C# index code.
 
 ## Provider contract
@@ -28,6 +28,14 @@ language schema and the core of `we` keeps no C# index code.
   match the scan and fingerprints of the current workspace, `stale` when they
   differ, and `missing` when the database is absent, empty, not ready or built
   by another provider version.
+
+## Analyzer
+
+The analyzer outlines namespaces, classes, interfaces, methods and properties,
+as well as `enum`, `struct`, `record` and `delegate` declarations. Both
+`record class` and `record struct` use the `record` kind. Nested declarations
+use the immediate enclosing type as owner; top-level types use the namespace
+when present. Ranges end at the closing brace or declaration semicolon.
 
 ## Storage and atomic publication
 
@@ -70,8 +78,10 @@ end through the index facade.
 
 `index-csharp` — эталонный index-провайдер рабочего пространства для C#:
 объявляет провайдера `csharp` (контракт 1) и реализует операции `build`,
-`query` и `status` через API `we.index`. Анализатор встроен в `main.lua` без
-изменений, а ядро `we` не содержит кода индексации C#. Приватная база
+`query` и `status` через API `we.index`. Анализатор встроен в `main.lua`, а ядро `we`
+не содержит кода индексации C#. Анализатор индексирует `enum`, `struct`,
+`record` (включая `record class` и `record struct`) и `delegate`, в том числе
+вложенные объявления с указанием ближайшего типа-владельца. Приватная база
 провайдера публикует поколение одной транзакцией с признаком
 `building`/`ready`; симлинки, секретные и бинарные файлы не индексируются,
 права проверяются в точке использования.

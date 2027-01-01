@@ -1,0 +1,13 @@
+--- FAIL: TestExtIndexKotlinConstructors (0.01s)
+    ext_index_kotlin_ctor_test.go:58: Service.kt outline mismatch
+        want:
+        src/Service.kt	class	Service	1	8
+        src/Service.kt	func	constructor	2	3
+        src/Service.kt	func	init	4	6
+        src/Service.kt	func	run	7	7
+        got:
+        src/Service.kt	class	Service	1	8
+        src/Service.kt	func	run	7	7
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.015s
+FAIL

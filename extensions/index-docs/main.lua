@@ -364,9 +364,9 @@ return {
   id = "docs",
   version = 2,
   languages = {
-    markdown = { extensions = { "md" }, kinds = { "doc", "section" } },
+    markdown = { extensions = { "md", "markdown", "mdx" }, kinds = { "doc", "section" } },
     txt = { extensions = { "txt" }, kinds = { "doc" } },
-    man = { extensions = { "1", "3", "5", "7", "8" }, kinds = { "doc" } },
+    man = { extensions = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }, kinds = { "doc" } },
   },
   analyze = analyze,
   parse_markdown = parse_markdown,

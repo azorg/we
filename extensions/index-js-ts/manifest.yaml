@@ -13,7 +13,7 @@ provides:
     id: js-ts
     contract: 1
     languages:
-      js: [js, cjs, mjs]
-      ts: [ts]
-    kinds: [func, method, class, arrow, interface, type, enum, ref]
+      js: [js, cjs, mjs, jsx]
+      ts: [ts, tsx, mts, cts]
+    kinds: [func, method, class, arrow, interface, type, enum, namespace, ref]
     actions: [build, query, status]

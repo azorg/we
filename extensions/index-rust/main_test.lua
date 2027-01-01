@@ -62,6 +62,45 @@ function Test_Rust_AnalyzeRows()
   eq(ok, false, "zero start rejected")
 end
 
+-- Item declarations keep their owners and ranges without opening macro token trees.
+function Test_Rust_ItemKinds()
+  local status, rows = hooks.analyze("rust", [[
+pub type Alias<T> = Vec<T>;
+pub union Bits { a: u32, b: f32 }
+impl Bits {
+  const COUNT: usize = if 1 < 2 { 1 } else { 2 };
+  pub const fn kept() {}
+}
+extern "C" { static mut GLOBAL: i32; }
+/// Public macro.
+macro_rules! exported {
+  () => { fn not_declared() {} };
+}
+fn union() -> *const Bits { loop {} }
+]], 100)
+  eq(status, "complete", "item status")
+  local expected = {
+    {"type", "Alias", "", 1, 1},
+    {"union", "Bits", "", 2, 2},
+    {"const", "COUNT", "Bits", 4, 4},
+    {"method", "kept", "Bits", 5, 5},
+    {"var", "GLOBAL", "", 7, 7},
+    {"macro", "exported", "", 8, 11},
+    {"func", "union", "", 12, 12},
+  }
+  eq(#rows, #expected, "item count")
+  for i, row in ipairs(expected) do
+    for j, value in ipairs(row) do
+      eq(rows[i][j], value, "item " .. i .. " field " .. j)
+    end
+  end
+
+  local partial, kept = hooks.analyze("rust", "const A: i32 = 1; macro_rules! cut {", 100)
+  eq(partial, "partial", "unclosed macro status")
+  eq(#kept, 1, "confirmed item count")
+  eq(kept[1][2], "A", "confirmed const")
+end
+
 -- Registration is gated on the host index API and exposes the contract ops.
 function Test_Rust_RegistryGating()
   local saved = we

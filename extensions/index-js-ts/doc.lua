@@ -5,16 +5,16 @@
 
 The `index-js-ts` extension is the reference workspace index provider. It
 declares the `js-ts` index provider (`provides.index`, contract 1) for the
-`js` (`js`, `cjs`, `mjs`) and `ts` (`ts`) languages and implements the index
-contract operations `build`, `query` and `status` through the host `we.index`
-API. The JavaScript/TypeScript analyzer is embedded verbatim in `main.lua`, so
+`js` (`js`, `cjs`, `mjs`, `jsx`) and `ts` (`ts`, `tsx`, `mts`, `cts`) languages
+and implements the index contract operations `build`, `query` and `status`
+through the host `we.index` API. The analyzer is embedded in `main.lua`, so
 the extension owns its language schema and the core of `we` keeps no JS/TS
 index code.
 
 ## Provider contract
 
 - `build` scans the workspace with `we.index.workspace.scan` for the owned
-  extensions (`cjs`, `js`, `mjs`, `ts`), fingerprints every file with
+  extensions listed above, fingerprints every file with
   `we.index.workspace.fingerprint`, compares the result with the private
   `we.index.db` database and re-analyzes only changed files.
 - `query` synchronizes the database on demand and answers `search`, `sym`,
@@ -29,6 +29,18 @@ index code.
   match the scan and fingerprints of the current workspace, `stale` when they
   differ, and `missing` when the database is absent, empty, not ready or built
   by another provider version.
+
+## Analyzer semantics
+
+- TypeScript `namespace` and `module` declarations are indexed as `namespace`
+  through the closing brace. Dotted names are kept as a single name; quoted
+  module names are recorded without the surrounding quotes. Declarations in
+  these bodies are indexed recursively.
+- Function expressions assigned to `const`, `let` or `var` use the binding name.
+  Named function expressions assigned to `module.exports` or `exports.name`
+  use the function's own name. Class methods retain the `#` in private names.
+- JSX and TSX files use the same bounded analyzer; recognizing these file
+  extensions does not imply full support for JSX markup.
 
 ## Storage and atomic publication
 
@@ -71,9 +83,13 @@ end through the index facade.
 
 `index-js-ts` — эталонный index-провайдер рабочего пространства для
 JavaScript и TypeScript: объявляет провайдера `js-ts` (контракт 1) для
-языков `js` (`js`, `cjs`, `mjs`) и `ts` (`ts`) и реализует операции `build`,
-`query` и `status` через API `we.index`. Анализатор встроен в `main.lua` без
-изменений, а ядро `we` не содержит кода индексации JS/TS. Приватная база
+языков `js` (`js`, `cjs`, `mjs`, `jsx`) и `ts` (`ts`, `tsx`, `mts`, `cts`)
+и реализует операции `build`, `query` и `status` через API `we.index`.
+Анализатор встроен в `main.lua`, а ядро `we` не содержит кода индексации JS/TS.
+Анализатор рекурсивно индексирует тела TypeScript `namespace` и `module`,
+индексирует функциональные выражения в переменных и именованные функции
+в присваиваниях `module.exports`/`exports.name`, сохраняет `#` в именах
+приватных методов. Полная поддержка JSX-разметки не заявлена. Приватная база
 провайдера публикует поколение одной транзакцией с признаком
 `building`/`ready`; симлинки, секретные и бинарные файлы не индексируются,
 права проверяются в точке использования.

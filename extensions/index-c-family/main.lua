@@ -1596,7 +1596,7 @@ return {
       kinds = { "func", "prototype", "macro", "typedef", "enum", "struct" },
     },
     cpp = {
-      extensions = { "cc", "cpp", "cxx", "hpp" },
+      extensions = { "cc", "cpp", "cxx", "hh", "hpp", "hxx" },
       kinds = { "func", "method", "class", "namespace", "prototype", "macro", "typedef", "enum", "struct" },
     },
     ["c-family"] = {

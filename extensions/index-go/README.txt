@@ -38,7 +38,10 @@ func, method, type, const and var rows: function and method bodies
 end at the matching closing brace, bodyless declarations end at the signature
 line, struct and interface bodies end at the matching brace, grouped type,
 var and const specs are emitted one record per name, and the package
-name of each file is stored with the file row for the package map.
+name of each file is stored with the file row for the package map. Directly
+declared interface methods are emitted as method rows owned by the interface,
+with ranges covering the entire signature. Embedded types and type terms do
+not produce rows.
 Unbalanced braces and unclosed declaration groups at end of file mark the
 source partial.
 
@@ -88,7 +91,9 @@ index-go — эталонный index-провайдер рабочего про
 индексированные файлы по каталогам в записи пакетов, refs ищет литеральные
 упоминания по строкам, приватная база провайдера публикует поколение одной
 транзакцией с признаком building/ready; симлинки, секретные и бинарные
-файлы не индексируются, права проверяются в точке использования.
+файлы не индексируются, права проверяются в точке использования. Методы,
+объявленные в интерфейсе, индексируются с именем интерфейса как владельцем
+и диапазоном всей сигнатуры; встроенные типы не создают записей.
 
 Constants and variables
 

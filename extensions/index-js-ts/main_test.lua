@@ -12,13 +12,17 @@ function Test_JsTs_Classify()
   eq(hooks.classify("src/app.js"), "js", "js")
   eq(hooks.classify("src/app.cjs"), "js", "cjs")
   eq(hooks.classify("src/app.mjs"), "js", "mjs")
+  eq(hooks.classify("src/app.jsx"), "js", "jsx")
   eq(hooks.classify("src/app.ts"), "ts", "ts")
+  eq(hooks.classify("src/app.tsx"), "ts", "tsx")
+  eq(hooks.classify("src/app.mts"), "ts", "mts")
+  eq(hooks.classify("src/app.cts"), "ts", "cts")
   eq(hooks.classify("A.TS"), "ts", "uppercase")
   eq(hooks.classify("Makefile"), nil, "no extension")
   eq(hooks.classify("main.go"), nil, "foreign extension")
   eq(hooks.classify(nil), nil, "non-string")
   local exts = hooks.extensions()
-  eq(table.concat(exts, ","), "cjs,js,mjs,ts", "extensions")
+  eq(table.concat(exts, ","), "cjs,cts,js,jsx,mjs,mts,ts,tsx", "extensions")
   eq(hooks.version, tostring(hooks.version), "version is a string")
   eq(hooks.max_rows, 220000, "max rows")
 end
@@ -55,6 +59,44 @@ function Test_JsTs_LinesAndRows()
   eq(ok, false, "reversed range rejected")
   ok = pcall(hooks.normalize_rows, {{"func", "x", "", 0, 1}})
   eq(ok, false, "zero start rejected")
+end
+
+function Test_JsTs_Namespaces()
+  local status, rows = hooks.analyze("ts", [[export namespace Outer {
+  export namespace A.B { export class Probe { run() {} } }
+}
+declare module 'pkg' {
+  export function load(): void
+}
+]], 100)
+  eq(status, "complete", "namespace status")
+  eq(#rows, 6, "namespace rows")
+  eq(table.concat(rows[1], ":"), "namespace:Outer::1:3", "outer namespace")
+  eq(table.concat(rows[2], ":"), "namespace:A.B:Outer:2:2", "nested namespace")
+  eq(table.concat(rows[3], ":"), "class:Probe:A.B:2:2", "class owner")
+  eq(table.concat(rows[4], ":"), "method:run:Probe:2:2", "method owner")
+  eq(table.concat(rows[5], ":"), "namespace:pkg::4:6", "ambient module")
+  eq(table.concat(rows[6], ":"), "func:load:pkg:5:5", "ambient function")
+  status = hooks.analyze("ts", "namespace Broken {\n  function f() {}\n", 100)
+  eq(status, "partial", "unclosed namespace")
+end
+
+function Test_JsTs_FunctionExpressions()
+  local status, rows = hooks.analyze("ts", [[const f = function inner() {};
+const g = async function* () {};
+module.exports = function exported() {};
+exports.x = function named() {};
+class Probe { static async *#priv() {} }
+exports.x = function () {};
+other.x = function ignored() {};
+]], 100)
+  eq(status, "complete", "function expression status")
+  eq(#rows, 6, "function expression rows")
+  eq(table.concat(rows[1], ":"), "func:f::1:1", "assignment name")
+  eq(table.concat(rows[2], ":"), "func:g::2:2", "anonymous assignment")
+  eq(table.concat(rows[3], ":"), "func:exported::3:3", "module export name")
+  eq(table.concat(rows[4], ":"), "func:named::4:4", "property export name")
+  eq(table.concat(rows[6], ":"), "method:#priv:Probe:5:5", "private method name")
 end
 
 -- Registration is gated on the host index API and exposes the contract ops.

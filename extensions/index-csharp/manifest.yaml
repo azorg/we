@@ -14,5 +14,5 @@ provides:
     contract: 1
     languages:
       csharp: [cs]
-    kinds: [func, method, namespace, class, interface, property, ref]
+    kinds: [func, method, namespace, class, interface, property, enum, struct, record, delegate, ref]
     actions: [build, query, status]

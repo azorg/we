@@ -1,0 +1,9 @@
+--- FAIL: TestExtIndexJSTSExpressions (0.01s)
+    ext_index_js_ts_decl_test.go:105: missing record: {path:fexpr.js language:js kind:func name:fnExpr start:1 end:1}
+    ext_index_js_ts_decl_test.go:105: missing record: {path:fexpr.js language:js kind:func name:exported start:2 end:2}
+    ext_index_js_ts_decl_test.go:105: missing record: {path:fexpr.js language:js kind:method name:#priv start:4 end:4}
+    ext_index_js_ts_decl_test.go:105: missing record: {path:fexpr.js language:js kind:func name:named start:7 end:7}
+    ext_index_js_ts_decl_test.go:105: record count = 2, want 6
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.031s
+FAIL

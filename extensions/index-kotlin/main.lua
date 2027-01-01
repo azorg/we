@@ -1,7 +1,7 @@
 -- File: "main.lua"
 
 -- Reference workspace index provider extension for Kotlin.
--- The provider embeds the Kotlin analyzer verbatim, scans the workspace
+-- The provider embeds the Kotlin analyzer, scans the workspace
 -- through the restricted we.index.workspace broker, stores files and records
 -- in its private we.index.db database and answers the index contract
 -- operations build, query and status. Every host reply is untrusted: rows
@@ -9,7 +9,7 @@
 -- positional parameters.
 -- Permissions: index.
 
----Embedded Kotlin analyzer descriptor copied from the reference analyzer.
+---Embedded Kotlin analyzer descriptor based on the reference analyzer.
 ---@type table
 local analyzer = (function()
 -- File: "idx-kotlin.lua"
@@ -112,6 +112,8 @@ local function parse_declaration(raw)
   if n then return "object", safe_name(n) end
   n = s:match("^typealias%s+([%a_][%w_]*)")
   if n then return "typealias", safe_name(n) end
+  if s:match("^constructor%s*%(") then return "constructor", "constructor" end
+  if s:match("^init%s*{") or s == "init" then return "init", "init" end
   n = function_name(s)
   if n then
     return "func", safe_name(n)
@@ -292,6 +294,11 @@ local function analyze(language, src, max_rows)
     if paren_depth == 0 and bracket_depth == 0 then
       kind, name = parse_declaration(line)
     end
+    local special = kind == 'constructor' or kind == 'init'
+    local top = stack[#stack]
+    if special and not (top and top.classlike) then
+      kind = nil
+    end
     local waiting_fun = nil
     if kind then
       if pending_class ~= nil or pending_fun ~= nil then
@@ -303,8 +310,10 @@ local function analyze(language, src, max_rows)
         kind = nil
       end
       if kind then
-        local rec = new_record(kind, name, owner, line_no)
-        if kind == 'class' or kind == 'interface' or kind == 'object' or kind == 'enum' then
+        local rec = new_record(special and 'func' or kind, name, owner, line_no)
+        if special then
+          pending_fun = {rec=rec, name=name, kind=kind}
+        elseif kind == 'class' or kind == 'interface' or kind == 'object' or kind == 'enum' then
           pending_class = {rec=rec, name=name, kind=kind}
         elseif kind == 'func' then
           local rest = line:match("^.-fun%s+(.*)$") or line
@@ -365,17 +374,27 @@ local function analyze(language, src, max_rows)
         waiting_fun.rec.finish = line_no
       end
     end
-    -- A class-like header is complete once its parentheses and brackets are
-    -- balanced; a following line that starts with `{` still opens its body,
-    -- otherwise the declaration is bodyless and ends on this line.
-    if pending_class ~= nil and paren_depth == 0 and bracket_depth == 0 then
+    -- A class-like or constructor header can end without a body once its
+    -- delimiters balance. A following `{` still opens the body; init requires one.
+    local special_body = pending_fun ~= nil and pending_fun.kind ~= 'fun'
+    if (pending_class ~= nil or special_body) and paren_depth == 0 and bracket_depth == 0 then
       local look = line_no + 1
       while look <= #lines and lines[look]:match("^%s*$") do
         look = look + 1
       end
-      if look > #lines or not lines[look]:match("^%s*{") then
-        pending_class.rec.finish = line_no
-        pending_class = nil
+      local next_line = lines[look] or ""
+      local continued = special_body and pending_fun.kind == 'constructor' and next_line:match("^%s*:")
+      if not continued and not next_line:match("^%s*{") then
+        if pending_class ~= nil then
+          pending_class.rec.finish = line_no
+          pending_class = nil
+        elseif pending_fun.kind == 'constructor' then
+          pending_fun.rec.finish = line_no
+          pending_fun = nil
+        else
+          partial = true
+          pending_fun = nil
+        end
       end
     end
   end
@@ -401,7 +420,7 @@ end
 return {
   contract = 1,
   id = "kotlin",
-  version = 1,
+  version = 2,
   languages = {
     kotlin = {
       extensions = { "kt", "kts" },

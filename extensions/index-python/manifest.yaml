@@ -13,6 +13,6 @@ provides:
     id: python
     contract: 1
     languages:
-      python: [py]
+      python: [py, pyi]
     kinds: [func, method, class, ref]
     actions: [build, query, status]

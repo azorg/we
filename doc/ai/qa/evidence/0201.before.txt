@@ -1,0 +1,16 @@
+--- FAIL: TestExtIndexGoInterfaceMethods (0.01s)
+    ext_index_go_csharp_decl_test.go:52: missing method Area at 4-4
+    ext_index_go_csharp_decl_test.go:52: missing method Perimeter at 5-5
+    ext_index_go_csharp_decl_test.go:52: missing method Read at 8-8
+    ext_index_go_csharp_decl_test.go:52: missing method Close at 10-10
+--- FAIL: TestExtIndexCSharpTypeDeclarations (0.01s)
+    ext_index_go_csharp_decl_test.go:71: missing enum Mode at 3-3
+    ext_index_go_csharp_decl_test.go:71: missing struct Point at 5-5
+    ext_index_go_csharp_decl_test.go:71: missing record Person at 7-7
+    ext_index_go_csharp_decl_test.go:71: missing delegate Handler at 9-9
+    ext_index_go_csharp_decl_test.go:71: missing enum Nested at 16-16
+    ext_index_go_csharp_decl_test.go:71: missing record Item at 17-17
+    ext_index_go_csharp_decl_test.go:71: missing record Key at 18-18
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.029s
+FAIL

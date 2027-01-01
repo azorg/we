@@ -1,7 +1,7 @@
 -- File: "main.lua"
 
 -- Reference workspace index provider extension for Lua.
--- The provider embeds the Lua analyzer verbatim, scans the workspace
+-- The provider embeds the Lua analyzer, scans the workspace
 -- through the restricted we.index.workspace broker, stores files and records
 -- in its private we.index.db database and answers the index contract
 -- operations build, query and status. Every host reply is untrusted: rows
@@ -138,16 +138,48 @@ local function lexer(src)
   end
 end
 
--- Recognize named function statements and literal require calls, not binding
--- identities or arbitrary expressions. This is a structural scan, not a Lua
--- syntax validator; partial means an observable open or mismatched structure.
+-- Recognize named functions, direct function assignments and literal require
+-- calls, not binding identities or arbitrary expressions. This is a structural
+-- scan, not a Lua syntax validator; partial means an open or mismatched structure.
 local function analyze(language, src, max_rows)
   local next_token = lexer(src)
   local current = next_token()
   local stack, rows = {}, {}
   local previous, partial, until_depth
+  -- Keep only the current dotted target and an assignment for the next token.
+  local target, first, prefix, assignment
 
   local function advance()
+    local token = current[1]
+    local before = previous and previous[1]
+    assignment = nil
+    if token == 'id' then
+      if before == '.' then
+        if target and #prefix < max_depth then
+          prefix[#prefix+1], target = target, current[4]
+        else
+          target = nil
+        end
+      elseif before ~= ':' and before ~= 'for' then
+        local frame = stack[#stack]
+        local field = frame and frame[1] == '}'
+        if field and (before == '{' or before == ',' or before == ';') then
+          target, first, prefix = current[4], current[2], frame[3] and {frame[3]} or {}
+        elseif not field and before ~= ',' and
+            (not frame or (frame[1] ~= ')' and frame[1] ~= ']')) then
+          target, first, prefix = current[4], current[2], {}
+        else
+          target = nil
+        end
+      else
+        target = nil
+      end
+    elseif token ~= '.' or before ~= 'id' then
+      if token == '=' and before == 'id' and target then
+        assignment = {target, table.concat(prefix, '.'), first}
+      end
+      target = nil
+    end
     previous = current
     current = next_token()
   end
@@ -191,11 +223,15 @@ local function analyze(language, src, max_rows)
 
   local function open_function()
     local first = current[2]
+    local assigned = assignment
     local is_local = previous and previous[1] == 'local'
     if is_local then first = previous[2] end
     advance()
     local kind, name, owner = 'func', nil, enclosing_name()
-    if current[1] == 'id' then
+    if assigned then
+      name, first = assigned[1], assigned[3]
+      if assigned[2] ~= '' then owner = assigned[2] end
+    elseif current[1] == 'id' then
       name = current[4]
       advance()
       local qualifiers = {}
@@ -263,7 +299,12 @@ local function analyze(language, src, max_rows)
       until_depth = #stack
       -- Keep the condition's first token for the next iteration.
     else
-      if closing[token] then push(closing[token])
+      if closing[token] then
+        push(closing[token])
+        if token == '{' and assignment then
+          local qualifier = assignment[2]
+          stack[#stack][3] = qualifier == '' and assignment[1] or qualifier .. '.' .. assignment[1]
+        end
       elseif token == 'if' then push('then')
       elseif token == 'for' or token == 'while' then push('loop')
       elseif token == 'do' then
@@ -298,7 +339,7 @@ end
 return {
   contract = 1,
   id = "lua",
-  version = 1,
+  version = 2,
   languages = {
     lua = {
       extensions = { "lua" },

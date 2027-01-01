@@ -1,16 +1,15 @@
 -- File: "main.lua"
 
 -- Reference workspace index provider extension for JavaScript and
--- TypeScript. The provider embeds the JavaScript and TypeScript analyzer
--- verbatim, scans the workspace through the restricted we.index.workspace
+-- TypeScript. The provider embeds the JavaScript and TypeScript analyzer,
+-- scans the workspace through the restricted we.index.workspace
 -- broker, stores files and records in its private we.index.db database and
 -- answers the index contract operations build, query and status. Every host
 -- reply is untrusted: rows are validated before they are written and every
 -- DB statement uses positional parameters.
 -- Permissions: index.
 
----Embedded JavaScript and TypeScript analyzer descriptor copied from the
----reference analyzer.
+---Embedded JavaScript and TypeScript analyzer descriptor.
 ---@type table
 local analyzer = (function()
 -- File: "idx-js-ts.lua"
@@ -124,26 +123,33 @@ local function lex(src)
         advance(stop+2)
       else
         local start, word, role, pair = line, ch, nil, nil
+        local frame = stack[#stack] or root
+        local module_name, private_name
         if ch == '"' or ch == "'" then
+          local first = pos+1
           if not quoted(ch) then return false end
           word = '#literal'
+          if frame.head and frame.head.kind == 'module' and prev == 'module' then
+            if pos - first - 1 > 4096 then error('limit:field') end
+            module_name = src:sub(first, pos-2)
+          end
         elseif ch == '`' then
           if not template(depth+1) then return false end
           word = '#template'
         elseif ch == '/' and slash then
           if not regexp() then return false end
           word = '#literal'
-        elseif ch:match('[%w_$]') then
-          local _, stop = src:find('^[%w_$]+', pos)
+        elseif ch:match('[%w_$]') or ch == '#' and next:match('[%a_$]') then
+          local _, stop = src:find('^[%w_$]+', ch == '#' and pos+1 or pos)
           if stop - pos >= 4096 then error('limit:field') end
           word = src:sub(pos, stop)
+          private_name = ch == '#' or nil
           pos = stop + 1
         else
           local double = ch .. next
           if two[double] then word = double end
           pos = pos + #word
         end
-        local frame = stack[#stack] or root
         local member = prev == '.' or prev == '?.'
         local statements = frame == root and visible or frame.role == 'block' or frame.role == 'body'
         local statement = statements and (not prev or prev == ';' or prev == '{'
@@ -167,7 +173,12 @@ local function lex(src)
           end
         else
           if head then
-            if ts and word == '<' then head.angles = head.angles + 1
+            if head.kind == 'namespace' or head.kind == 'module' then
+              if head.stage == 'header' and (ident(word) or head.kind == 'module' and module_name) then
+                head.stage = module_name and 'quoted' or 'name'
+              elseif head.stage == 'name' and word == '.' then head.stage = 'header'
+              elseif not (word == '{' and head.stage ~= 'header') then frame.head, head = nil, nil end
+            elseif ts and word == '<' then head.angles = head.angles + 1
             elseif head.angles > 0 then
               if word == '>' then head.angles = head.angles - 1 end
             elseif word == ';' or word == ',' or word == '=' or word == '=>'
@@ -176,7 +187,8 @@ local function lex(src)
             elseif word == ':' and head.stage == 'body' then head.typed = true end
           end
           if not head and not member and (declared or expression)
-            and (word == 'class' or word == 'function') then
+            and (word == 'class' or word == 'function'
+              or ts and declared and (word == 'namespace' or word == 'module')) then
             head = {kind = word, declared = declared, angles = 0, stage = 'header'}
             frame.head = head
           end
@@ -190,6 +202,9 @@ local function lex(src)
               if head and head.kind == 'class' and head.angles == 0 then
                 role = head.declared and 'class-decl' or 'class-expr'
                 frame.head = nil
+              elseif head and (head.kind == 'namespace' or head.kind == 'module') then
+                role = 'block'
+                frame.head = nil
               elseif head and head.stage == 'body' and head.angles == 0
                 and not (head.typed and (prev == ':' or prev == '|' or prev == '&')) then
                 role = head.declared and 'block' or 'body'
@@ -200,7 +215,8 @@ local function lex(src)
             end
           end
         end
-        local token = {word = word, first = start, last = line, role = role}
+        local token = {word = word, first = start, last = line, role = role,
+          module_name = module_name, private_name = private_name}
         if visible then
           if #tokens >= 65536 then error('limit:tokens') end
           tokens[#tokens+1] = token
@@ -343,27 +359,65 @@ local function analyze(language, src, max_rows)
     return last, true
   end
 
+  local function function_expression(i, bound)
+    if word(i) == 'async' and not new_line(i+1) then i = i+1 end
+    if word(i) ~= 'function' then return nil end
+    i = i+1
+    if word(i) == '*' then i = i+1 end
+    local name
+    if ident(word(i)) then name = word(i); i = i+1 end
+    local body = signature(i, bound)
+    local last = body and word(body) == '{' and tokens[body].stop or nil
+    if last and word(last+1) == ';' then last = last+1 end
+    return last, name, true
+  end
+
+  local function declared(start, head)
+    for i = start, head-1 do
+      if word(i) == 'declare' then return true end
+    end
+    return false
+  end
+
   local function emit(kind, name, owner, first, last)
     if #rows >= max_rows then error('limit:rows') end
     rows[#rows+1] = {kind, name, owner, tokens[first].first, tokens[last].last}
   end
 
   local parse
-  parse = function(i, bound, owner)
+  parse = function(i, bound, owner, class_members, ambient)
     while i < bound do
       local start = i
-      local head = prefixes(i, owner ~= '')
+      local head = prefixes(i, class_members)
       if not head then complete = false; return end
       local kind, name, last, members, recognized
       local w = word(head)
       local at = head+2
-      if owner ~= '' then
-        if ident(w) and (word(head+1) == '(' or ts and word(head+1) == '<') then
+      if class_members then
+        if (ident(w) or tokens[head] and tokens[head].private_name)
+          and (word(head+1) == '(' or ts and word(head+1) == '<') then
           kind, name, recognized = 'method', w, true
           at, last = signature(head+1, bound)
           if at and word(at) == '{' then last = tokens[at].stop
           elseif ts and at and word(at) == ';' then last = at
           else last = nil end
+        end
+      elseif ts and (w == 'namespace' or w == 'module')
+        and (ident(word(head+1)) or w == 'module' and tokens[head+1] and tokens[head+1].module_name) then
+        name = tokens[head+1].module_name or word(head+1)
+        if not tokens[head+1].module_name then
+          local parts, length = {name}, #name
+          while word(at) == '.' and ident(word(at+1)) do
+            local part = word(at+1)
+            length = length + 1 + #part
+            if length > 4096 then error('limit:field') end
+            parts[#parts+1] = part
+            at = at+2
+          end
+          name = table.concat(parts, '.')
+        end
+        if word(at) == '{' then
+          kind, recognized, members, last = 'namespace', true, at+1, tokens[at].stop
         end
       elseif w == 'class' or ts and (w == 'interface' or w == 'enum' or w == 'const' and word(head+1) == 'enum') then
         if w == 'const' then head = head+1; at = at+1; w = 'enum' end
@@ -376,10 +430,6 @@ local function analyze(language, src, max_rows)
           if at and word(at) == '{' then last = tokens[at].stop; members = at+1 end
         elseif head+1 == bound then recognized = true end
       elseif w == 'function' then
-        local ambient = false
-        for prefix = start, head-1 do
-          if word(prefix) == 'declare' then ambient = true end
-        end
         local n = head+1
         if word(n) == '*' then n = n+1 end
         kind, name = 'func', word(n)
@@ -389,7 +439,8 @@ local function analyze(language, src, max_rows)
           at, sig = signature(ident(name) and n+1 or n, bound)
           if at and word(at) == '{' then last = tokens[at].stop
           elseif ts and at and word(at) == ';' then last = at
-          elseif ts and ambient and at and (at == bound and complete or new_line(at)) then last = sig end
+          elseif ts and at and (ambient or declared(start, head))
+            and (at == bound and complete or new_line(at)) then last = sig end
         elseif n == bound then recognized = true end
       elseif ts and w == 'type' and ident(word(head+1)) then
         kind, name, recognized = 'type', word(head+1), true
@@ -410,14 +461,24 @@ local function analyze(language, src, max_rows)
           if at+1 == bound or word(at+1) == ';' or word(at+1) == ',' then
             recognized = true
           else
-            last, recognized = arrow(at+1, bound)
+            local _
+            last, _, recognized = function_expression(at+1, bound)
+            if recognized then kind = 'func'
+            else last, recognized = arrow(at+1, bound) end
           end
         end
+      elseif (w == 'module' and word(head+2) == 'exports'
+        or w == 'exports' and ident(word(head+2))) and word(head+1) == '.' and word(head+3) == '=' then
+        kind = 'func'
+        last, name, recognized = function_expression(head+4, bound)
       end
 
       if last and last < bound then
-        if ident(name) then emit(kind, name, owner, start, last) end
-        if kind == 'class' then parse(members, last, name) end
+        if ident(name) or kind == 'method' or kind == 'namespace' and name ~= '' then
+          emit(kind, name, owner, start, last)
+        end
+        if kind == 'class' then parse(members, last, name, true) end
+        if kind == 'namespace' then parse(members, last, name, false, ambient or declared(start, head)) end
         i = last+1
       elseif recognized then
         complete = false
@@ -439,15 +500,15 @@ end
 return {
   contract = 1,
   id = "js-ts",
-  version = 1,
+  version = 2,
   languages = {
     js = {
-      extensions = { "js", "cjs", "mjs" },
+      extensions = { "js", "cjs", "mjs", "jsx" },
       kinds = { "func", "method", "class", "arrow" },
     },
     ts = {
-      extensions = { "ts" },
-      kinds = { "func", "method", "class", "arrow", "interface", "type", "enum" },
+      extensions = { "ts", "tsx", "mts", "cts" },
+      kinds = { "func", "method", "class", "arrow", "interface", "type", "enum", "namespace" },
     },
   },
   analyze = analyze,

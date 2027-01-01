@@ -94,6 +94,68 @@ function Test_Kotlin_Declarations()
   eq(nested[4][3], "Outer", "outer function owner")
 end
 
+-- Secondary constructors and initializer blocks use function ranges and owners.
+function Test_Kotlin_ConstructorsAndInit()
+  local status, rows = hooks.analyze("kotlin", [[class Service(val id: Int) {
+  private constructor() : this(0) {
+    val localValue = 1
+  }
+  constructor(
+    flag: Boolean
+  )
+  : this(1) {
+  }
+  init {
+    val localValue = 2
+    if (id == 0) {
+      println("}")
+    }
+  }
+  companion object Factory {
+    init {
+    }
+  }
+}
+expect class Platform {
+  constructor()
+}
+interface Outline {
+  constructor()
+}
+fun outside() {
+  constructor()
+  init {}
+}
+]], 100)
+  eq(status, "complete", "status")
+  local expected = {
+    "class:Service::1:20",
+    "func:constructor:Service:2:4",
+    "func:constructor:Service:5:9",
+    "func:init:Service:10:15",
+    "object:Factory:Service:16:19",
+    "func:init:Factory:17:18",
+    "class:Platform::21:23",
+    "func:constructor:Platform:22:22",
+    "interface:Outline::24:26",
+    "func:constructor:Outline:25:25",
+    "func:outside::27:30",
+  }
+  eq(#rows, #expected, "row count")
+  for i, row in ipairs(rows) do
+    eq(table.concat(row, ":"), expected[i], "row " .. i)
+  end
+end
+
+-- An unclosed initializer leaves only confirmed ranges in a partial outline.
+function Test_Kotlin_UnclosedInit()
+  local status, rows = hooks.analyze("kotlin",
+    "class Open {\n  constructor() {}\n  init {\n    val localValue = 1\n", 100)
+  eq(status, "partial", "status")
+  eq(#rows, 1, "confirmed row count")
+  eq(table.concat(rows[1], ":"), "func:constructor:Open:2:2", "confirmed constructor")
+end
+
 -- Registration is gated on the host index API and exposes the contract ops.
 function Test_Kotlin_RegistryGating()
   local saved = we

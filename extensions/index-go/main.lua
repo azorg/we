@@ -371,11 +371,63 @@ local function parse_go(src, max_rows)
     return j
   end
 
+  local function interface_methods(first, limit, owner)
+    local closing = { ["("] = ")", ["["] = "]", ["{"] = "}" }
+    local type_prefix = { chan = true, ["func"] = true, interface = true, map = true, struct = true }
+    local function ends_element(t)
+      return (t.kind == "id" and not type_prefix[t.text]) or t.kind == "num"
+        or t.kind == "str" or t.kind == "rune" or t.text == ")" or t.text == "]" or t.text == "}"
+    end
+    local pos = first
+    while pos < limit do
+      local name = tokens[pos]
+      if name.kind == "nl" or name.text == ";" then
+        pos = pos + 1
+      else
+        local method = name.kind == "id" and not boundary[name.text] and not type_prefix[name.text]
+          and tokens[pos + 1].text == "("
+        local last = name
+        -- Consume one element, skipping nested signatures and type literals.
+        repeat
+          local t = tokens[pos]
+          if closing[t.text] then
+            local close = match_pair(pos, t.text, closing[t.text])
+            if not close or close >= limit then
+              partial = true
+              return
+            end
+            pos = close
+            t = tokens[pos]
+          end
+          if t.kind ~= "nl" then last = t end
+          pos = pos + 1
+        until pos >= limit or tokens[pos].text == ";"
+          or (tokens[pos].kind == "nl" and ends_element(last))
+        if method then emit("method", name.text, owner, name.line, last.line) end
+      end
+    end
+  end
+
   local function parse_type_spec(start_pos, limit, record_line)
     local name = tokens[start_pos].text
     local end_line = record_line
     local pdepth, bdepth = 0, 0
+    local body, body_end
     local j = start_pos + 1
+    local underlying = j
+    if tokens[j] and tokens[j].text == "[" then
+      local param = skip_nl(j + 1)
+      local constraint = skip_nl(param + 1)
+      if tokens[param] and tokens[param].kind == "id" and tokens[constraint]
+        and (tokens[constraint].kind == "id" or tokens[constraint].text == "~"
+          or tokens[constraint].text == "," or tokens[constraint].text == "[") then
+        local close = match_pair(j, "[", "]")
+        if close then underlying = close + 1 end
+      end
+    end
+    if tokens[underlying] and tokens[underlying].text == "=" then
+      underlying = skip_nl(underlying + 1)
+    end
     while j <= n and j < limit do
       local t = tokens[j]
       if t.kind == "nl" then
@@ -409,6 +461,10 @@ local function parse_go(src, max_rows)
           j = limit
           break
         end
+        if tokens[underlying] and tokens[underlying].text == "interface"
+          and j == skip_nl(underlying + 1) then
+          body, body_end = j + 1, close
+        end
         end_line = tokens[close].line
         j = close + 1
       elseif t.text == ";" and pdepth == 0 and bdepth == 0 then
@@ -424,6 +480,7 @@ local function parse_go(src, max_rows)
       end_line = record_line
     end
     emit("type", name, "", record_line, end_line)
+    if body then interface_methods(body, body_end, name) end
     return j
   end
 
@@ -674,7 +731,7 @@ end
 return {
   contract = 1,
   id = "go",
-  version = 1,
+  version = 2,
   languages = {
     go = {
       extensions = { "go" },

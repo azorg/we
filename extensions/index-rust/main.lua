@@ -1,7 +1,7 @@
 -- File: "main.lua"
 
 -- Reference workspace index provider extension for Rust.
--- The provider embeds the Rust analyzer verbatim, scans the workspace
+-- The provider embeds the Rust analyzer, scans the workspace
 -- through the restricted we.index.workspace broker, stores files and records
 -- in its private we.index.db database and answers the index contract
 -- operations build, query and status. Every host reply is untrusted: rows
@@ -162,7 +162,8 @@ local function lexer(src)
   end
 end
 
-local item_kinds = {fn='func', mod='module', struct='struct', enum='enum', trait='trait'}
+local item_kinds = {fn='func', mod='module', struct='struct', enum='enum', trait='trait',
+  type='type', const='const', static='var', union='union', macro_rules='macro'}
 local modifiers = {async=true, const=true, unsafe=true, extern=true, ['pub']=true}
 local incomplete_tail = {['->']=true, ['::']=true, [':']=true, ['=']=true, ['+']=true, ['&']=true,
   ['*']=true, ['!']=true, ['for']=true, ['where']=true}
@@ -174,13 +175,24 @@ local function analyze(language, src, max_rows)
   local current = next_token()
   local stack, rows = {{owner='', scope='root'}}, {}
   local t = current[1]
-  local previous
+  local previous, lookahead
   local partial = false
 
   local function advance()
     previous = t
-    current = next_token()
+    current = lookahead or next_token()
+    lookahead = nil
     t = current[1]
+  end
+
+  local function peek()
+    lookahead = lookahead or next_token()
+    return lookahead[1]
+  end
+
+  local function breaks_header(token)
+    -- const can occur in pointer types; weak keywords remain identifiers.
+    return item_kinds[token] and token ~= 'fn' and token ~= 'const'
   end
 
   local function live()
@@ -251,10 +263,10 @@ local function analyze(language, src, max_rows)
     return closing[t] and group(0)
   end
 
-  local function header_tail()
-    local last
-    while live() and t ~= '{' and t ~= ';' do
-      if closer[t] or t == '>' or item_kinds[t] and t ~= 'fn' then return false end
+  local function header_tail(value_item)
+    local last, initializer
+    while live() and t ~= ';' and (t ~= '{' or initializer) do
+      if closer[t] or breaks_header(t) or (t == '>' and not initializer) then return false end
       if t == 'fn' then
         -- A function pointer type is not a function declaration.
         advance()
@@ -263,13 +275,14 @@ local function analyze(language, src, max_rows)
       elseif t == '!' and last == 'id' then
         if not type_macro() then return false end
         last = 'type'
-      elseif t == '<' then
+      elseif t == '<' and not initializer then
         if not angles() then return false end
         last = 'type'
       elseif closing[t] then
         if not group(0) then return false end
         last = 'type'
       else
+        if value_item and t == '=' then initializer = true end
         last = t
         advance()
       end
@@ -278,9 +291,10 @@ local function analyze(language, src, max_rows)
   end
 
   local function named(first)
-    local kind = item_kinds[t]
+    local kind = item_kinds[t == 'id' and current[3] or t]
     local scope = stack[#stack]
     advance()
+    if kind == 'var' and t == 'mut' then advance() end
     if t ~= 'id' then return false end
     local name = current[3]
     advance()
@@ -294,13 +308,15 @@ local function analyze(language, src, max_rows)
         -- fn(...) and impl Trait can occur in return types.
         if scope.scope == 'impl' or scope.scope == 'trait' then kind = 'method' end
       end
-      if not header_tail() then return false end
+      local value_item = kind == 'const' or kind == 'var'
+      if not header_tail(value_item) then return false end
+      if (value_item or kind == 'type') and t ~= ';' then return false end
     end
     if t == ';' then
-      if kind == 'enum' or kind == 'trait' or kind == 'func' and scope.scope ~= 'extern' then return false end
-      add(kind, name, scope.owner, first, current[2])
+      if kind == 'enum' or kind == 'trait' or kind == 'union' or kind == 'func' and scope.scope ~= 'extern' then return false end
+      if kind ~= 'const' or name ~= '_' then add(kind, name, scope.owner, first, current[2]) end
       advance()
-    elseif kind == 'enum' or kind == 'struct' then
+    elseif kind == 'enum' or kind == 'struct' or kind == 'union' then
       local ok, last = group(0)
       if not ok then return false end
       add(kind, name, scope.owner, first, last)
@@ -317,7 +333,7 @@ local function analyze(language, src, max_rows)
     if t == '<' and not angles() then return false end
     local name, take_name, seen, tail = nil, true, false
     while live() and t ~= '{' and t ~= 'where' do
-      if t == ';' or closer[t] or t == '>' or item_kinds[t] and t ~= 'fn' then return false end
+      if t == ';' or closer[t] or t == '>' or breaks_header(t) then return false end
       if t == 'fn' then
         advance()
         if t ~= '(' or not group(0) then return false end
@@ -350,9 +366,14 @@ local function analyze(language, src, max_rows)
     return true
   end
 
+  local function is_union()
+    return t == 'id' and current[3] == 'union' and peek() == 'id'
+  end
+
   local function prefixes(first)
     local external = false
     while modifiers[t] or t == 'id' and current[3] == 'default' do
+      if t == 'const' and peek() == 'id' then break end
       local prefix = t
       advance()
       if prefix == 'pub' and t == '(' then
@@ -362,7 +383,7 @@ local function analyze(language, src, max_rows)
         if t == 'string' then advance() end
       end
     end
-    if item_kinds[t] then return named(first) end
+    if item_kinds[t] or is_union() then return named(first) end
     if t == 'impl' then return implementation() end
     if external and t == '{' then
       push('extern', stack[#stack].owner)
@@ -372,7 +393,7 @@ local function analyze(language, src, max_rows)
   end
 
   local boundary, first = true
-  local previous_name
+  local previous_name, macro_first
   while live() do
     local scope = stack[#stack]
     if t ~= '!' and t ~= 'id' and t ~= 'try' then previous_name = nil end
@@ -388,7 +409,7 @@ local function analyze(language, src, max_rows)
         if not group(0) then partial = true; break end
         if boundary and not inner then first = first or start end
       else partial = true; break end
-    elseif boundary and (item_kinds[t] or t == 'impl' or modifiers[t]) then
+    elseif boundary and (item_kinds[t] or t == 'impl' or modifiers[t] or is_union()) then
       local ok, handled = prefixes(first or current[2])
       if not ok then partial = true; break end
       first = nil
@@ -407,17 +428,30 @@ local function analyze(language, src, max_rows)
       boundary, first = false, nil
     elseif closer[t] then partial = true; break
     elseif t == '!' and previous_name then
-      -- Macro invocations and macro_rules definitions contain token trees,
-      -- which can include item-shaped tokens without declaring any items.
+      -- Macro token trees can contain item-shaped tokens without declaring items.
       advance()
-      if previous_name == 'macro_rules' and t == 'id' then advance() end
+      local name
+      if previous_name == 'macro_rules' and t == 'id' then
+        name = current[3]
+        advance()
+      end
       if closing[t] then
         boundary = t == '{'
-        if not group(0) then partial = true; break end
+        local ok, last = group(0)
+        if not ok then partial = true; break end
+        if name and macro_first then
+          if not boundary then
+            if t ~= ';' then partial = true; break end
+            last = current[2]
+          end
+          add(item_kinds.macro_rules, name, scope.owner, macro_first, last)
+        end
+      elseif name and macro_first then partial = true; break
       else boundary = false end
-      previous_name, first = nil, nil
+      previous_name, first, macro_first = nil, nil, nil
     else
       previous_name = (t == 'id' and current[3]) or (t == 'try' and t)
+      macro_first = boundary and previous_name == 'macro_rules' and (first or current[2]) or nil
       boundary, first = t == ';', nil
       advance()
     end
@@ -434,11 +468,11 @@ end
 return {
   contract = 1,
   id = "rust",
-  version = 2,
+  version = 3,
   languages = {
     rust = {
       extensions = { "rs" },
-      kinds = { "func", "method", "module", "struct", "enum", "trait" },
+      kinds = { "func", "method", "module", "struct", "enum", "trait", "type", "const", "var", "union", "macro" },
     },
   },
   analyze = analyze,

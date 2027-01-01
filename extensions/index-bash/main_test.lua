@@ -66,6 +66,35 @@ function Test_Bash_LinesAndRows()
   eq(ok, false, "zero start rejected")
 end
 
+-- Declaration commands accept flags, compound values and simple word lists.
+function Test_Bash_PrefixedAssignments()
+  local status, rows = hooks.analyze("bash", [[export A=1 B=2
+readonly C=3
+worker() {
+  local x=$(printf '%s' 'hidden=1')
+  declare -g -r D=4
+  local -a arr=(1 2)
+  declare -A map=([k]=v)
+  export -- E=4
+  export F='quoted fake=1' ignored=2
+  export NO_VALUE
+  declare -f worker
+  echo "export hidden=1"
+}
+]], 100)
+  eq(status, "complete", "analyzer status")
+  local expected = {"A:1", "B:1", "C:2", "x:4", "D:5", "arr:6", "map:7", "E:8", "F:9"}
+  eq(#rows, #expected + 1, "row count")
+  for i, want in ipairs(expected) do
+    eq(rows[i][1], "var", "row kind")
+    eq(rows[i][2] .. ":" .. rows[i][4], want, "assignment")
+    eq(rows[i][4], rows[i][5], "single-line assignment")
+  end
+  eq(rows[#rows][1], "func", "function kind")
+  eq(rows[#rows][4], 3, "function start")
+  eq(rows[#rows][5], 13, "function end")
+end
+
 -- Registration is gated on the host index API and exposes the contract ops.
 function Test_Bash_RegistryGating()
   local saved = we

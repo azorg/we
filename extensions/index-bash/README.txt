@@ -4,7 +4,7 @@ The index-bash extension is the reference workspace index provider for the
 bash language. It declares the bash index provider (provides.index,
 contract 1) for the .bash and .sh extensions and implements the index
 contract operations build, query and status through the host we.index
-API. The Bash analyzer is embedded verbatim in main.lua, so the extension
+API. The Bash analyzer is embedded in main.lua, so the extension
 owns its language schema and the core of we keeps no Bash index code.
 
 Provider contract
@@ -25,6 +25,15 @@ Provider contract
   match the scan and fingerprints of the current workspace, stale when they
   differ, and missing when the database is absent, empty, not ready or built
   by another provider version.
+
+Analyzer
+
+The analyzer indexes line-leading assignments and assignments introduced by
+export, readonly, local or declare, including declaration flags and
+assignments in function bodies. It follows multiple assignments on a line
+when the preceding values are simple and unquoted. For compound values, such
+as quoted strings, arrays or command substitutions, it indexes the current
+name without attempting to parse subsequent assignments on that line.
 
 Storage and atomic publication
 
@@ -68,8 +77,11 @@ end through the index facade.
 index-bash — эталонный index-провайдер рабочего пространства для Bash:
 объявляет провайдера bash (контракт 1) для расширений .bash и .sh и
 реализует операции build, query и status через API we.index.
-Анализатор встроен в main.lua без изменений, а ядро we не содержит кода
-индексации Bash. Приватная база провайдера публикует поколение одной
+Анализатор встроен в main.lua и индексирует присваивания в начале строки
+и после export, readonly, local или declare, в том числе с флагами и
+внутри функций. После составного значения оставшиеся присваивания в строке
+не разбираются. Ядро we не содержит кода индексации Bash. Приватная база
+провайдера публикует поколение одной
 транзакцией с признаком building/ready; симлинки, секретные и бинарные
 файлы не индексируются, права проверяются в точке использования.
 

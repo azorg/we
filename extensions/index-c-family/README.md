@@ -7,12 +7,14 @@ declares the `c-family` index provider (`provides.index`, contract 1) for the
 `c`, `cpp` and `c-family` languages and implements the index contract
 operations `build`, `query` and `status` through the host `we.index` API. The
 C/C++ analyzer is embedded verbatim in `main.lua`, so the extension owns its
-language schema and the core of `we` keeps no C-family index code.
+language schema and the core of `we` keeps no C-family index code. The
+`.hh`, `.hpp` and `.hxx` headers use `cpp`; shared `.h` headers use `c-family`
+only.
 
 ## Provider contract
 
 - `build` scans the workspace with `we.index.workspace.scan` for the owned
-  extensions (`c`, `cc`, `cpp`, `cxx`, `h`, `hpp`), fingerprints every file
+  extensions (`c`, `cc`, `cpp`, `cxx`, `h`, `hh`, `hpp`, `hxx`), fingerprints every file
   with `we.index.workspace.fingerprint`, compares the result with the private
   `we.index.db` database and re-analyzes only changed files.
 - `query` synchronizes the database on demand and answers `search`, `sym`,
@@ -71,7 +73,8 @@ end through the index facade.
 C++ и заголовков: объявляет провайдера `c-family` (контракт 1) и реализует
 операции `build`, `query` и `status` через API `we.index`. Анализатор
 встроен в `main.lua` без изменений, а ядро `we` не содержит кода индексации
-C/C++. Приватная база провайдера публикует поколение одной транзакцией с
+C/C++. Заголовки `.hh`, `.hpp` и `.hxx` относятся к `cpp`, общие заголовки
+`.h` — только к `c-family`. Приватная база провайдера публикует поколение одной транзакцией с
 признаком `building`/`ready`; симлинки, секретные и бинарные файлы не
 индексируются, права проверяются в точке использования.
 

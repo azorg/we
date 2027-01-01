@@ -6,7 +6,7 @@ The `index-lua` extension is the reference workspace index provider for the
 `lua` language. It declares the `lua` index provider (`provides.index`,
 contract 1) for the `.lua` extension and implements the index contract
 operations `build`, `query` and `status` through the host `we.index` API. The
-Lua analyzer is embedded verbatim in `main.lua`, so the extension owns its
+Lua analyzer is embedded in `main.lua`, so the extension owns its
 language schema and the core of `we` keeps no Lua index code.
 
 ## Provider contract
@@ -27,6 +27,15 @@ language schema and the core of `we` keeps no Lua index code.
   match the scan and fingerprints of the current workspace, `stale` when they
   differ, and `missing` when the database is absent, empty, not ready or built
   by another provider version.
+
+## Analyzer
+
+The analyzer indexes named function statements (`function M.f()` and
+`function M:m()`), direct function assignments (`M.f = function() ... end`),
+and named table fields (`local t = { f = function() ... end }`). It uses
+qualified prefixes and named tables as owners; only colon-style function
+statements are indexed as methods. A function is indexed only after its
+closing `end` is found. Literal `require` calls are indexed as imports.
 
 ## Storage and atomic publication
 
@@ -69,8 +78,11 @@ end through the index facade.
 
 `index-lua` — эталонный index-провайдер рабочего пространства для Lua:
 объявляет провайдера `lua` (контракт 1) и реализует операции `build`,
-`query` и `status` через API `we.index`. Анализатор встроен в `main.lua` без
-изменений, а ядро `we` не содержит кода индексации Lua. Приватная база
+`query` и `status` через API `we.index`. Анализатор встроен в `main.lua` и
+индексирует именованные функции, прямые присваивания функций и именованные
+поля таблиц с функциями. Префикс имени или имя таблицы задаёт владельца;
+вид `method` используется для объявлений через двоеточие. Ядро `we` не
+содержит кода индексации Lua. Приватная база
 провайдера публикует поколение одной транзакцией с признаком
 `building`/`ready`; симлинки, секретные и бинарные файлы не индексируются,
 права проверяются в точке использования.

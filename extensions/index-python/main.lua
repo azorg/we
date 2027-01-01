@@ -304,7 +304,7 @@ return {
   version = 1,
   languages = {
     python = {
-      extensions = { "py" },
+      extensions = { "py", "pyi" },
       kinds = { "func", "method", "class" },
     },
   },

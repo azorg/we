@@ -1,0 +1,9 @@
+Ревизия 27314d23 + новый регресс-тест, до правки провайдеров.
+Команда: go test ./internal/cmd -run 'TestExtIndexRustItemKinds|TestExtIndexDocsExtensions|TestExtIndexPythonStubs|TestExtIndexCFamilyHeaders' -count=1
+Код выхода: 1.
+
+--- FAIL: TestExtIndexCFamilyHeaders (0.01s)
+    ext_index_more_decl_test.go:98: c-family build = {Root:/tmp/TestExtIndexCFamilyHeaders3808373563/002 Action:build Files:1 Records:1 DBBytes:36864 Contract:1 Stale:false Partial:false Warnings:[] Providers:[{ID:c-family Status:complete Message: Files:1 Records:1 DBBytes:36864 State: Warnings:[]}]}, partial=false; want 3 complete files
+    ext_index_more_decl_test.go:103: geom.hh: found 0 struct records for "Point", want one
+    ext_index_more_decl_test.go:104: geom.hh: found 0 prototype records for "helper", want one
+    ext_index_more_decl_test.go:105: util.hxx: found 0 prototype records for "utility", want one

@@ -1,0 +1,14 @@
+Ревизия 27314d23 + новый регресс-тест, до правки провайдеров.
+Команда: go test ./internal/cmd -run 'TestExtIndexRustItemKinds|TestExtIndexDocsExtensions|TestExtIndexPythonStubs|TestExtIndexCFamilyHeaders' -count=1
+Код выхода: 1.
+
+--- FAIL: TestExtIndexDocsExtensions (0.01s)
+    ext_index_more_decl_test.go:70: docs build = {Root:/tmp/TestExtIndexDocsExtensions1020920747/002 Action:build Files:0 Records:0 DBBytes:36864 Contract:1 Stale:false Partial:false Warnings:[] Providers:[{ID:docs Status:complete Message: Files:0 Records:0 DBBytes:36864 State: Warnings:[]}]}, partial=false; want 6 complete files
+    ext_index_more_decl_test.go:78: GUIDE.markdown: found 0 doc records for "Guide", want one
+    ext_index_more_decl_test.go:79: GUIDE.markdown: found 0 section records for "Install", want one
+    ext_index_more_decl_test.go:80: components.mdx: found 0 doc records for "Components", want one
+    ext_index_more_decl_test.go:81: components.mdx: found 0 section records for "Usage", want one
+    ext_index_more_decl_test.go:82: tool.2: found 0 doc records for ".TH TOOL 2 \"2026-01-01\"", want one
+    ext_index_more_decl_test.go:84: tool.4: found 0 doc records for ".TH TOOL 4", want one
+    ext_index_more_decl_test.go:84: tool.6: found 0 doc records for ".TH TOOL 6", want one
+    ext_index_more_decl_test.go:84: tool.9: found 0 doc records for ".TH TOOL 9", want one

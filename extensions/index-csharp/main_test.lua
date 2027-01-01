@@ -48,6 +48,58 @@ function Test_CSharp_LinesAndRows()
   eq(ok, false, "zero start rejected")
 end
 
+-- Additional type forms keep ranges, immediate owners, and member outlining.
+function Test_CSharp_TypeDeclarations()
+  local status, rows = hooks.analyze("csharp", [[namespace N {
+  enum Mode {
+    Off, On
+  }
+  class Container {
+    public readonly ref struct Point {
+      public int X { get; }
+    }
+    public record Person(string Name);
+    public record class Item(int Id) {
+      public void Run() {}
+    }
+    public record struct Key(int Id);
+    public delegate T Handler<T>(T value)
+      where T : class;
+    public interface I { void M(); }
+    private System.Action f = delegate { };
+    private delegate*<void> pointer;
+  }
+}
+]], 100)
+  eq(status, "complete", "type declarations status")
+  local want = {
+    {"namespace", "N", "", 1, 20},
+    {"enum", "Mode", "N", 2, 4},
+    {"class", "Container", "N", 5, 19},
+    {"struct", "Point", "Container", 6, 8},
+    {"property", "X", "Point", 7, 7},
+    {"record", "Person", "Container", 9, 9},
+    {"record", "Item", "Container", 10, 12},
+    {"method", "Run", "Item", 11, 11},
+    {"record", "Key", "Container", 13, 13},
+    {"delegate", "Handler", "Container", 14, 15},
+    {"interface", "I", "Container", 16, 16},
+    {"method", "M", "I", 16, 16},
+  }
+  eq(#rows, #want, "type declaration row count")
+  for i, expected in ipairs(want) do
+    eq(table.concat(rows[i], ":"), table.concat(expected, ":"), "type declaration row " .. i)
+  end
+end
+
+-- An unfinished struct is partial and only completed declarations are emitted.
+function Test_CSharp_PartialStruct()
+  local status, rows = hooks.analyze("csharp", "enum Mode { A }\nstruct Open {\n", 100)
+  eq(status, "partial", "unfinished struct status")
+  eq(#rows, 1, "confirmed row count")
+  eq(rows[1][2], "Mode", "confirmed declaration")
+end
+
 -- Registration is gated on the host index API and exposes the contract ops.
 function Test_CSharp_RegistryGating()
   local saved = we

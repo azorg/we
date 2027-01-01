@@ -14,5 +14,5 @@ provides:
     contract: 1
     languages:
       rust: [rs]
-    kinds: [func, method, module, struct, enum, trait, ref]
+    kinds: [func, method, module, struct, enum, trait, type, const, var, union, macro, ref]
     actions: [build, query, status]

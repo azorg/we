@@ -1,0 +1,32 @@
+Ревизия 27314d23 + новый регресс-тест, до правки провайдеров.
+Команда: go test ./internal/cmd -run 'TestExtIndexRustItemKinds|TestExtIndexDocsExtensions|TestExtIndexPythonStubs|TestExtIndexCFamilyHeaders' -count=1
+Код выхода: 1.
+
+--- FAIL: TestExtIndexRustItemKinds (0.01s)
+    ext_index_more_decl_test.go:64: rs_items.rs: found 0 type records for "Alias", want one
+    ext_index_more_decl_test.go:64: rs_items.rs: found 0 const records for "COUNT", want one
+    ext_index_more_decl_test.go:64: rs_items.rs: found 0 var records for "GLOBAL", want one
+    ext_index_more_decl_test.go:64: rs_items.rs: found 0 union records for "Bits", want one
+    ext_index_more_decl_test.go:64: rs_items.rs: found 0 macro records for "my_macro", want one
+--- FAIL: TestExtIndexDocsExtensions (0.01s)
+    ext_index_more_decl_test.go:70: docs build = {Root:/tmp/TestExtIndexDocsExtensions1020920747/002 Action:build Files:0 Records:0 DBBytes:36864 Contract:1 Stale:false Partial:false Warnings:[] Providers:[{ID:docs Status:complete Message: Files:0 Records:0 DBBytes:36864 State: Warnings:[]}]}, partial=false; want 6 complete files
+    ext_index_more_decl_test.go:78: GUIDE.markdown: found 0 doc records for "Guide", want one
+    ext_index_more_decl_test.go:79: GUIDE.markdown: found 0 section records for "Install", want one
+    ext_index_more_decl_test.go:80: components.mdx: found 0 doc records for "Components", want one
+    ext_index_more_decl_test.go:81: components.mdx: found 0 section records for "Usage", want one
+    ext_index_more_decl_test.go:82: tool.2: found 0 doc records for ".TH TOOL 2 \"2026-01-01\"", want one
+    ext_index_more_decl_test.go:84: tool.4: found 0 doc records for ".TH TOOL 4", want one
+    ext_index_more_decl_test.go:84: tool.6: found 0 doc records for ".TH TOOL 6", want one
+    ext_index_more_decl_test.go:84: tool.9: found 0 doc records for ".TH TOOL 9", want one
+--- FAIL: TestExtIndexPythonStubs (0.01s)
+    ext_index_more_decl_test.go:90: python build = {Root:/tmp/TestExtIndexPythonStubs1748013908/002 Action:build Files:0 Records:0 DBBytes:36864 Contract:1 Stale:false Partial:false Warnings:[] Providers:[{ID:python Status:complete Message: Files:0 Records:0 DBBytes:36864 State: Warnings:[]}]}, partial=false; want 1 complete files
+    ext_index_more_decl_test.go:93: stub.pyi: found 0 func records for "helper", want one
+    ext_index_more_decl_test.go:94: stub.pyi: found 0 class records for "Shape", want one
+--- FAIL: TestExtIndexCFamilyHeaders (0.01s)
+    ext_index_more_decl_test.go:98: c-family build = {Root:/tmp/TestExtIndexCFamilyHeaders3808373563/002 Action:build Files:1 Records:1 DBBytes:36864 Contract:1 Stale:false Partial:false Warnings:[] Providers:[{ID:c-family Status:complete Message: Files:1 Records:1 DBBytes:36864 State: Warnings:[]}]}, partial=false; want 3 complete files
+    ext_index_more_decl_test.go:103: geom.hh: found 0 struct records for "Point", want one
+    ext_index_more_decl_test.go:104: geom.hh: found 0 prototype records for "helper", want one
+    ext_index_more_decl_test.go:105: util.hxx: found 0 prototype records for "utility", want one
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.055s
+FAIL

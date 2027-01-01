@@ -1,0 +1,13 @@
+--- FAIL: TestExtIndexLuaAssignmentFunctions (0.01s)
+    ext_index_lua_bash_decl_test.go:48: missing func fn (lines 2-2) in lua_assign.lua: [{Path:lua_assign.lua Start:5 End:5 Line:5 Kind:func Name:plain Language:lua Provider:lua Status:complete Truncated:false Warnings:[]}]
+    ext_index_lua_bash_decl_test.go:49: missing func deep (lines 3-3) in lua_assign.lua: [{Path:lua_assign.lua Start:5 End:5 Line:5 Kind:func Name:plain Language:lua Provider:lua Status:complete Truncated:false Warnings:[]}]
+    ext_index_lua_bash_decl_test.go:50: missing func field (lines 4-4) in lua_assign.lua: [{Path:lua_assign.lua Start:5 End:5 Line:5 Kind:func Name:plain Language:lua Provider:lua Status:complete Truncated:false Warnings:[]}]
+--- FAIL: TestExtIndexBashPrefixedAssignments (0.01s)
+    ext_index_lua_bash_decl_test.go:68: missing var PATH (lines 1-1) in bash_prefix.sh: [{Path:bash_prefix.sh Start:3 End:3 Line:3 Kind:var Name:plain_var Language:bash Provider:bash Status:complete Truncated:false Warnings:[]} {Path:bash_prefix.sh Start:4 End:8 Line:4 Kind:func Name:f Language:bash Provider:bash Status:complete Truncated:false Warnings:[]}]
+    ext_index_lua_bash_decl_test.go:68: missing var LIMIT (lines 2-2) in bash_prefix.sh: [{Path:bash_prefix.sh Start:3 End:3 Line:3 Kind:var Name:plain_var Language:bash Provider:bash Status:complete Truncated:false Warnings:[]} {Path:bash_prefix.sh Start:4 End:8 Line:4 Kind:func Name:f Language:bash Provider:bash Status:complete Truncated:false Warnings:[]}]
+    ext_index_lua_bash_decl_test.go:68: missing var inner (lines 5-5) in bash_prefix.sh: [{Path:bash_prefix.sh Start:3 End:3 Line:3 Kind:var Name:plain_var Language:bash Provider:bash Status:complete Truncated:false Warnings:[]} {Path:bash_prefix.sh Start:4 End:8 Line:4 Kind:func Name:f Language:bash Provider:bash Status:complete Truncated:false Warnings:[]}]
+    ext_index_lua_bash_decl_test.go:68: missing var r (lines 6-6) in bash_prefix.sh: [{Path:bash_prefix.sh Start:3 End:3 Line:3 Kind:var Name:plain_var Language:bash Provider:bash Status:complete Truncated:false Warnings:[]} {Path:bash_prefix.sh Start:4 End:8 Line:4 Kind:func Name:f Language:bash Provider:bash Status:complete Truncated:false Warnings:[]}]
+    ext_index_lua_bash_decl_test.go:68: missing var E (lines 7-7) in bash_prefix.sh: [{Path:bash_prefix.sh Start:3 End:3 Line:3 Kind:var Name:plain_var Language:bash Provider:bash Status:complete Truncated:false Warnings:[]} {Path:bash_prefix.sh Start:4 End:8 Line:4 Kind:func Name:f Language:bash Provider:bash Status:complete Truncated:false Warnings:[]}]
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.029s
+FAIL

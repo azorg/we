@@ -1,0 +1,10 @@
+--- FAIL: TestExtIndexJSTSExtensions (0.01s)
+    ext_index_js_ts_decl_test.go:125: build files = 0, want 4
+    ext_index_js_ts_decl_test.go:125: missing record: {path:App.tsx language:ts kind:func name:App start:1 end:1}
+    ext_index_js_ts_decl_test.go:125: missing record: {path:Widget.jsx language:js kind:func name:Widget start:1 end:1}
+    ext_index_js_ts_decl_test.go:125: missing record: {path:module.mts language:ts kind:func name:load start:1 end:1}
+    ext_index_js_ts_decl_test.go:125: missing record: {path:commonjs.cts language:ts kind:func name:save start:1 end:1}
+    ext_index_js_ts_decl_test.go:125: record count = 0, want 4
+FAIL
+FAIL	github.com/azorg/we/internal/cmd	0.031s
+FAIL

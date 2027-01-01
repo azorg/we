@@ -48,6 +48,40 @@ function Test_Lua_LinesAndRows()
   eq(ok, false, "zero start rejected")
 end
 
+-- Direct assignments retain qualified owners and reuse the function body parser.
+function Test_Lua_AssignmentFunctions()
+  local status, rows = hooks.analyze("lua", [[local M = {}
+M.fn = function(x)
+  return x
+end
+M.sub.deep = function() end
+local t = { field = function() end, nested = { inner = function() end } }
+function M.plain() end
+function M:m() end
+local value = "fake = function() end"
+-- skipped = function() end
+return { function() end, other = function() end }
+]], 100)
+  eq(status, "complete", "analyzer status")
+  local expected = {
+    {"func", "fn", "M", 2, 4},
+    {"func", "deep", "M.sub", 5, 5},
+    {"func", "field", "t", 6, 6},
+    {"func", "inner", "t.nested", 6, 6},
+    {"func", "plain", "M", 7, 7},
+    {"method", "m", "M", 8, 8},
+    {"func", "other", "", 11, 11},
+  }
+  eq(#rows, #expected, "row count")
+  for i, want in ipairs(expected) do
+    for j, value in ipairs(want) do eq(rows[i][j], value, "row " .. i .. " column " .. j) end
+  end
+  status, rows = hooks.analyze("lua", "M.kept = function() end\nM.cut = function()\n", 100)
+  eq(status, "partial", "incomplete assignment")
+  eq(#rows, 1, "only confirmed assignment")
+  eq(rows[1][2], "kept", "confirmed name")
+end
+
 -- Registration is gated on the host index API and exposes the contract ops.
 function Test_Lua_RegistryGating()
   local saved = we

@@ -41,3 +41,8 @@ src/Ordinary.kt	typealias	UserMap	28	28
 src/Ordinary.kt	func	topLevel	30	30
 src/Ordinary.kt	property	defaultUser	32	32
 src/Ordinary.kt	property	counter	33	33
+# Service.kt is checked separately by TestExtIndexKotlinConstructors.
+# ctor: src/Service.kt	class	Service	1	8
+# ctor: src/Service.kt	func	constructor	2	3
+# ctor: src/Service.kt	func	init	4	6
+# ctor: src/Service.kt	func	run	7	7

@@ -1,7 +1,7 @@
 -- File: "main.lua"
 
 -- Reference workspace index provider extension for Bash.
--- The provider embeds the Bash analyzer verbatim, scans the workspace
+-- The provider embeds the Bash analyzer, scans the workspace
 -- through the restricted we.index.workspace broker, stores files and records
 -- in its private we.index.db database and answers the index contract
 -- operations build, query and status. Every host reply is untrusted: rows
@@ -51,6 +51,30 @@ local function heredoc_word(line, pos)
   end
 end
 
+local declaration_commands = {export = true, readonly = true, ["local"] = true, declare = true}
+
+-- Recognize the first assignment even with a compound value. Only walk past
+-- simple unquoted values, since masked shell words may contain spaces.
+local function declaration_assignments(line, visible, emit, line_no)
+  local command, pos = line:match("^[ \t]*([%a_][%w_]*)[ \t]+()")
+  if not declaration_commands[command] then return end
+  while true do
+    local flags, after = line:match("^[+-]([%a]+)[ \t]+()", pos)
+    if not flags then
+      pos = line:match("^%-%-[ \t]+()", pos) or pos
+      break
+    end
+    if flags:find("f", 1, true) then return end
+    pos = after
+  end
+  while pos do
+    local key, value = visible:match("^([%a_][%w_]*)=()", pos)
+    if not key then break end
+    emit("var", key, line_no, line_no)
+    pos = line:match("^[%w_./:+%-]*[ \t]+()", value)
+  end
+end
+
 local function bash(src, max_rows)
   local name, first, quote
   local heredocs, head = {}, 1
@@ -78,6 +102,7 @@ local function bash(src, max_rows)
     elseif raw ~= "" then
       -- A blank line changes no scanner state outside a pending heredoc.
       local literal_source
+      local command_line = not quote and arithmetic == 0 and #substitutions == 0
       if not quote and not name then literal_source = source_path(line) end
       local visible, pieces, offset, i = {}, {}, 0, 1
       -- Mask a simple, same-line arithmetic shift in command position. Bare
@@ -155,6 +180,7 @@ local function bash(src, max_rows)
       pieces[#pieces+1]=table.concat(visible)
       local s = table.concat(pieces)
       if depth == 0 and name and s:match("%S") and not s:match("^%s*{") then name = nil end
+      if command_line then declaration_assignments(line, s, emit, lineNo) end
       if not name then
         local key = s:match("^%s*([%a_][%w_]*)=")
         if key then emit("var", key, lineNo, lineNo) end
@@ -197,7 +223,7 @@ end
 return {
   contract = 1,
   id = "bash",
-  version = 2,
+  version = 3,
   languages = {
     bash = {
       extensions = { "bash", "sh" },

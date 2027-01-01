@@ -4,8 +4,13 @@ The index-rust extension is the reference workspace index provider for the
 rust language. It declares the rust index provider (provides.index,
 contract 1) for the .rs extension and implements the index contract
 operations build, query and status through the host we.index API. The
-Rust analyzer is embedded verbatim in main.lua, so the extension owns its
+Rust analyzer is embedded in main.lua, so the extension owns its
 language schema and the core of we keeps no Rust index code.
+
+In addition to functions, methods, modules, structs, enums and traits, the
+analyzer indexes type aliases and associated types (type), constants
+(const), statics (var), unions (union) and macro_rules! definitions
+(macro). Macro token trees are not expanded.
 
 Provider contract
 
@@ -67,8 +72,11 @@ end through the index facade.
 
 index-rust — эталонный index-провайдер рабочего пространства для Rust:
 объявляет провайдера rust (контракт 1) и реализует операции build,
-query и status через API we.index. Анализатор встроен в main.lua без
-изменений, а ядро we не содержит кода индексации Rust. Приватная база
+query и status через API we.index. Анализатор встроен в main.lua, а ядро we
+не содержит кода индексации Rust. Помимо функций, методов, модулей,
+структур, перечислений и трейтов анализатор индексирует type, const,
+static (вид var), union и определения macro_rules! (вид macro)
+без раскрытия макросов. Приватная база
 провайдера публикует поколение одной транзакцией с признаком
 building/ready; симлинки, секретные и бинарные файлы не индексируются,
 права проверяются в точке использования.

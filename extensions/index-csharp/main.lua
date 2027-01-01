@@ -1,7 +1,7 @@
 -- File: "main.lua"
 
 -- Reference workspace index provider extension for C#.
--- The provider embeds the C# analyzer verbatim, scans the workspace
+-- The provider embeds the C# analyzer, scans the workspace
 -- through the restricted we.index.workspace broker, stores files and records
 -- in its private we.index.db database and answers the index contract
 -- operations build, query and status. Every host reply is untrusted: rows
@@ -9,7 +9,7 @@
 -- positional parameters.
 -- Permissions: index.
 
----Embedded C# analyzer descriptor copied from the reference analyzer.
+---Embedded C# analyzer descriptor.
 ---@type table
 local analyzer = (function()
 -- File: "idx-csharp.lua"
@@ -21,6 +21,7 @@ local modifiers = {
   abstract=true, sealed=true, partial=true, file=true, unsafe=true, new=true,
   virtual=true, override=true, async=true, extern=true, readonly=true,
 }
+local type_scope = {class=true, interface=true, struct=true, record=true}
 local non_type = {
   ['return']=true, ['throw']=true, ['if']=true, ['else']=true, ['for']=true,
   ['foreach']=true, ['while']=true, ['switch']=true, ['using']=true,
@@ -197,6 +198,7 @@ local function declaration(h, scope, delimiter)
   while word(h, first) == '[' do first = first+1 end
   local keyword = first
   while modifiers[word(h, keyword)] do keyword = keyword+1 end
+  if word(h, keyword) == 'ref' and word(h, keyword+1) == 'struct' then keyword = keyword+1 end
   local kind = word(h, keyword)
   if kind == 'namespace' and scope ~= 'type' and (delimiter == '{' or delimiter == ';') then
     local name = name_at(h, keyword+1)
@@ -208,10 +210,21 @@ local function declaration(h, scope, delimiter)
     end
     return kind, name
   end
-  if (kind == 'class' or kind == 'interface') and delimiter == '{' then
-    return kind, name_at(h, keyword+1)
+  if type_scope[kind] or kind == 'enum' then
+    if delimiter == '{' or (kind == 'record' and delimiter == ';') then
+      local name_pos = keyword+1
+      local form = word(h, name_pos)
+      if kind == 'record' and (form == 'class' or form == 'struct') then name_pos = name_pos+1 end
+      return kind, name_at(h, name_pos)
+    end
+    return
   end
-  if not kind or non_type[kind] or kind == 'struct' or kind == 'enum' or kind == '~' then return end
+  local delegate = kind == 'delegate' and delimiter == ';' and word(h, keyword+1) ~= '*'
+  if delegate then
+    keyword = keyword+1
+  elseif not kind or non_type[kind] or kind == '~' then
+    return
+  end
   -- Match a return type and name before the parameter group, allowing a
   -- generic method suffix. Do not confuse a qualified call with a name.
   for i = keyword+1, #h do
@@ -238,7 +251,9 @@ local function declaration(h, scope, delimiter)
         name_at(h, j-2) and (name_at(h, j-3) or before_qualifier == '>' or before_qualifier == ']' or
           before_qualifier == '?' or before_qualifier == '*')
       if name and j > keyword and (explicit or (preceding ~= '.' and preceding ~= ':')) and
-          not non_type[word(h, j)] and (not suffix or suffix == 'where') and (delimiter ~= ';' or scope == 'type') then
+          not non_type[word(h, j)] and (not suffix or suffix == 'where') and
+          (delegate or delimiter ~= ';' or scope == 'type') then
+        if delegate then return 'delegate', name end
         if scope == 'type' then return 'method', name end
         if scope == 'root' then return 'func', name end
         return
@@ -315,7 +330,7 @@ local function analyze(language, src, max_rows)
         local first = h[1] and h[1][2]
         if not name then tag = nil end
         if text == '{' then
-          if tag == 'namespace' or tag == 'class' or tag == 'interface' then
+          if tag == 'namespace' or type_scope[tag] then
             local entry = row(tag, name, owner, first)
             take()
             local child = 'type'
@@ -348,7 +363,7 @@ local function analyze(language, src, max_rows)
           if tag == 'namespace' and depth == 0 and not file_namespace then
             file_namespace = row(tag, name, owner, first)
             kind, owner = 'namespace', name
-          elseif tag == 'method' then
+          elseif tag == 'method' or tag == 'record' or tag == 'delegate' then
             row(tag, name, owner, first)[5] = last
           end
         end
@@ -386,11 +401,12 @@ end
 return {
   contract = 1,
   id = "csharp",
-  version = 1,
+  version = 2,
   languages = {
     csharp = {
       extensions = { "cs" },
-      kinds = { "func", "method", "namespace", "class", "interface", "property" },
+      kinds = { "func", "method", "namespace", "class", "interface", "property",
+        "enum", "struct", "record", "delegate" },
     },
   },
   analyze = analyze,

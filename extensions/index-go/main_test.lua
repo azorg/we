@@ -155,6 +155,44 @@ function Test_Go_AnalyzeDeclarations()
   eq(gz[4], 10, "Z start")
 end
 
+-- Direct interface methods carry the interface owner and full signature range.
+function Test_Go_InterfaceMethods()
+  local status, rows = hooks.analyze("go", [[package p
+
+type Reader interface{ Read(p []byte) (int, error) }
+type (
+  Combined[T any] interface {
+    Reader; io.Closer
+    Generic[T]
+    ~int | ~string
+    (Reader)
+    chan (T)
+    interface{ Hidden() }
+    Close() error; Flush()
+    Transform(
+      f func(T) T,
+    ) *
+      interface{ HiddenResult() }
+  }
+  Array [N]interface{ HiddenArray() }
+)
+]], 100)
+  eq(status, "complete", "interface status")
+  local want = {
+    {"type", "Reader", "", 3, 3},
+    {"method", "Read", "Reader", 3, 3},
+    {"type", "Combined", "", 5, 17},
+    {"method", "Close", "Combined", 12, 12},
+    {"method", "Flush", "Combined", 12, 12},
+    {"method", "Transform", "Combined", 13, 16},
+    {"type", "Array", "", 18, 18},
+  }
+  eq(#rows, #want, "interface row count")
+  for i, expected in ipairs(want) do
+    eq(table.concat(rows[i], ":"), table.concat(expected, ":"), "interface row " .. i)
+  end
+end
+
 -- Incomplete input is marked partial.
 function Test_Go_Partial()
   local status, rows = hooks.analyze("go", "package main\n\nfunc broken() {\n", 100)

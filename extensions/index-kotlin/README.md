@@ -6,7 +6,7 @@ The `index-kotlin` extension is the reference workspace index provider for the
 `kotlin` language. It declares the `kotlin` index provider (`provides.index`,
 contract 1) for the `.kt` and `.kts` extensions and implements the index
 contract operations `build`, `query` and `status` through the host `we.index`
-API. The Kotlin analyzer is embedded verbatim in `main.lua`, so the extension
+API. The Kotlin analyzer is embedded in `main.lua`, so the extension
 owns its language schema and the core of `we` keeps no Kotlin index code.
 
 ## Provider contract
@@ -40,6 +40,11 @@ them never open or close a declaration. A class-like declaration without a body
 ends on the line of its header; a body is attached when the opening brace
 follows on the same line or on the next non-blank line. Extension functions
 (`fun <T> List<T>.second(): T`) are reported under their declared name.
+Secondary constructors and initializer blocks are reported as `func` records
+named `constructor` and `init`, with the enclosing class-like declaration as
+owner. A body extends the range through its closing brace; a bodyless
+constructor ends at its header. A primary constructor remains part of the
+class header. An unclosed initializer has no confirmed range and is omitted.
 Unbalanced braces, parentheses or brackets, an unterminated block comment or
 string literal and an incomplete declaration header mark the file `partial`.
 
@@ -82,14 +87,21 @@ provider end to end through the index facade. `TestExtIndexKotlinCorpus`
 compares the outline of the hand-labeled four-file corpus in
 `internal/cmd/testdata/index-kotlin` (ordinary, complex, false positives and
 incomplete input) with the expected records and line ranges.
+`TestExtIndexKotlinConstructors` checks the additional hand-labeled
+`Service.kt` outline, including its constructor and initializer ranges.
 
 ## Описание
 
 `index-kotlin` — эталонный index-провайдер рабочего пространства для Kotlin:
 объявляет провайдера `kotlin` (контракт 1) для расширений `.kt` и `.kts` и
 реализует операции `build`, `query` и `status` через API `we.index`.
-Анализатор встроен в `main.lua` без изменений, а ядро `we` не содержит кода
-индексации Kotlin. Приватная база провайдера публикует поколение одной
+Анализатор встроен в `main.lua`, а ядро `we` не содержит кода индексации
+Kotlin. Вторичные конструкторы и блоки инициализации индексируются как
+`func` с именами `constructor` и `init` и владельцем — объемлющим объявлением
+класса или другого аналогичного типа. Диапазон тела включает закрывающую
+скобку; конструктор без тела заканчивается на заголовке, а первичный
+конструктор остаётся частью заголовка класса. Незакрытый `init` помечает
+файл как `partial` и не выдаётся без подтверждённого диапазона. Приватная база провайдера публикует поколение одной
 транзакцией с признаком `building`/`ready`; симлинки, секретные и бинарные
 файлы не индексируются, права проверяются в точке использования.
 
@@ -97,7 +109,7 @@ incomplete input) with the expected records and line ranges.
 
 ### `local analyzer`
 
-Embedded Kotlin analyzer descriptor copied from the reference analyzer.
+Embedded Kotlin analyzer descriptor based on the reference analyzer.
 
 - `@type table`
 
