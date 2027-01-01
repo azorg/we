@@ -78,6 +78,20 @@ function Test_Kotlin_Declarations()
   eq(incomplete, "partial", "unclosed class marks partial")
   eq(#partial_rows, 1, "partial rows")
   eq(partial_rows[1][2], "x", "partial row name")
+  local nested_status, nested = hooks.analyze("kotlin",
+    "class Outer {\n"
+    .. "  class Inner {\n"
+    .. "    fun run() {}\n"
+    .. "  }\n"
+    .. "  fun top() {}\n"
+    .. "}\n", 100)
+  eq(nested_status, "complete", "nested status")
+  eq(#nested, 4, "nested row count")
+  eq(nested[2][2], "Inner", "nested class name")
+  eq(nested[2][3], "Outer", "nested class owner")
+  eq(nested[3][2], "run", "nested function name")
+  eq(nested[3][3], "Inner", "nested function owner")
+  eq(nested[4][3], "Outer", "outer function owner")
 end
 
 -- Registration is gated on the host index API and exposes the contract ops.

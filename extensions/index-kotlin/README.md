@@ -77,8 +77,11 @@ make lua-check
 ```
 
 The Lua unit tests cover extension classification, line splitting, analyzer
-rows and registration gating; the Go integration tests run the provider end to
-end through the index facade.
+rows, nested owners and registration gating; the Go integration tests run the
+provider end to end through the index facade. `TestExtIndexKotlinCorpus`
+compares the outline of the hand-labeled four-file corpus in
+`internal/cmd/testdata/index-kotlin` (ordinary, complex, false positives and
+incomplete input) with the expected records and line ranges.
 
 ## Описание
 

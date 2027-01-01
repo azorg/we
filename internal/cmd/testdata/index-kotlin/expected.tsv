@@ -1,0 +1,43 @@
+# Kotlin index corpus: expected outline records of the three complete files.
+# Columns: path, kind, name, first line, last line (1-based, inclusive).
+# Open.kt is the incomplete input of the corpus: it must make the provider
+# reply partial and its records are checked by the Lua unit tests.
+src/Comments.kt	class	Real	16	28
+src/Comments.kt	property	text	17	17
+src/Comments.kt	property	raw	18	18
+src/Comments.kt	property	brace	19	19
+src/Comments.kt	property	close	20	20
+src/Comments.kt	property	escaped	21	21
+src/Comments.kt	func	visible	24	27
+src/Comments.kt	func	afterFake	30	30
+src/Nested.kt	class	Shape	4	4
+src/Nested.kt	class	Circle	7	7
+src/Nested.kt	class	Drawing	9	30
+src/Nested.kt	property	MAX_SHAPES	11	11
+src/Nested.kt	func	empty	13	13
+src/Nested.kt	class	Layer	16	18
+src/Nested.kt	func	count	17	17
+src/Nested.kt	property	label	20	20
+src/Nested.kt	func	area	23	25
+src/Nested.kt	func	withRetry	27	29
+src/Nested.kt	func	second	32	32
+src/Nested.kt	func	maximum	34	34
+src/Nested.kt	enum	Mode	36	41
+src/Nested.kt	func	describe	40	40
+src/Nested.kt	interface	Factory	43	45
+src/Nested.kt	func	build	44	44
+src/Ordinary.kt	class	User	5	5
+src/Ordinary.kt	interface	Repository	7	10
+src/Ordinary.kt	func	find	8	8
+src/Ordinary.kt	func	save	9	9
+src/Ordinary.kt	class	MemoryRepository	12	20
+src/Ordinary.kt	property	users	13	13
+src/Ordinary.kt	func	find	15	15
+src/Ordinary.kt	func	save	17	19
+src/Ordinary.kt	object	Registry	22	24
+src/Ordinary.kt	func	create	23	23
+src/Ordinary.kt	enum	Level	26	26
+src/Ordinary.kt	typealias	UserMap	28	28
+src/Ordinary.kt	func	topLevel	30	30
+src/Ordinary.kt	property	defaultUser	32	32
+src/Ordinary.kt	property	counter	33	33
