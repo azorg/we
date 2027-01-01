@@ -5,6 +5,7 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -31,7 +32,7 @@ type indexLangCase struct {
 	refsQuery  string
 }
 
-// indexLangFixtures lists the Lua, Bash, Python, JS/TS and C# providers.
+// indexLangFixtures lists the Lua, Bash, Python, JS/TS, C# and Kotlin providers.
 func indexLangFixtures() []indexLangCase {
 	return []indexLangCase{
 		{
@@ -89,6 +90,17 @@ func indexLangFixtures() []indexLangCase {
 			search: "Run", searchPath: "src/Program.cs",
 			filePath: "src/Program.cs", fileSym: "Probe", fileKind: "class",
 			refsQuery: "Probe",
+		},
+		{
+			name:     "index-kotlin",
+			provider: "kotlin",
+			files: map[string]string{
+				"src/Main.kt": "data class Helper(val x: Int)\n\nclass Probe {\n  fun run(): Helper {\n    return Helper(1)\n  }\n}\n",
+			},
+			sym: "Probe", symPath: "src/Main.kt", symKind: "class", symMin: 1,
+			search: "Helper", searchPath: "src/Main.kt",
+			filePath: "src/Main.kt", fileSym: "run", fileKind: "func",
+			refsQuery: "Helper",
 		},
 	}
 }
@@ -258,6 +270,66 @@ func TestExtIndexLanguages(t *testing.T) {
 				t.Fatalf("check after build = %+v", check)
 			}
 		})
+	}
+}
+
+// kotlinPartialSource is a truncated class the Kotlin analyzer marks partial.
+const kotlinPartialSource = "class Probe {\n  fun kept() {}\n"
+
+// TestExtIndexKotlinPartial checks incomplete Kotlin input is surfaced as
+// partial: the build reports it, structural queries fail closed and refs stays
+// usable until the file is fixed.
+func TestExtIndexKotlinPartial(t *testing.T) {
+	home := t.TempDir()
+	ws := t.TempDir()
+	t.Setenv("WE_AGENT_DIR", home)
+	t.Setenv("WE_MANAGED_POLICY", filepath.Join(home, "managed.yaml"))
+	t.Setenv("WEIDX_STORE_DIR", filepath.Join(home, "idxstore"))
+	indexLangWriteFile(t, ws, "src/Cut.kt", kotlinPartialSource)
+	dir := indexLangInstall(t, filepath.Join(home, "ext"), "index-kotlin")
+	res := indexLangLoad(t, ws, dir, "kotlin")
+
+	buildOut, err := res.indexRegistry.Run(context.Background(), idxsvc.Request{Action: "build"})
+	if !errors.Is(err, idxsvc.ErrPartial) {
+		t.Fatalf("build err = %v, want ErrPartial", err)
+	}
+	summary := indexLangSummary(t, buildOut)
+	if !buildOut.Partial || len(summary.Providers) != 1 ||
+		summary.Providers[0].Status != idxsvc.StatusPartial {
+		t.Fatalf("build summary = %+v partial=%t", summary, buildOut.Partial)
+	}
+	if _, err := res.indexRegistry.Run(context.Background(),
+		idxsvc.Request{Action: "sym", Query: "kept"}); !errors.Is(err, idxsvc.ErrPartial) {
+		t.Fatalf("sym err = %v, want ErrPartial", err)
+	}
+	refsOut, err := res.indexRegistry.Run(context.Background(),
+		idxsvc.Request{Action: "refs", Query: "kept", Limit: 20})
+	if err != nil {
+		t.Fatalf("refs: %v", err)
+	}
+	if !refsOut.Partial || len(refsOut.Providers) != 1 ||
+		refsOut.Providers[0].Status != idxsvc.StatusPartial {
+		t.Fatalf("refs providers = %+v partial=%t", refsOut.Providers, refsOut.Partial)
+	}
+	if !indexLangHasRecord(refsOut.Records, "src/Cut.kt", "kept", "ref") {
+		t.Fatalf("refs records = %+v", refsOut.Records)
+	}
+
+	indexLangWriteFile(t, ws, "src/Cut.kt", "class Probe {\n  fun kept() {}\n}\n")
+	fixedOut, err := res.indexRegistry.Run(context.Background(), idxsvc.Request{Action: "build"})
+	if err != nil {
+		t.Fatalf("build after fix: %v", err)
+	}
+	fixed := indexLangSummary(t, fixedOut)
+	if fixedOut.Partial || fixed.Providers[0].Status != idxsvc.StatusComplete || fixed.Partial {
+		t.Fatalf("fixed build = %+v partial=%t", fixed.Providers, fixedOut.Partial)
+	}
+	symFixed := indexLangRun(t, res, idxsvc.Request{Action: "sym", Query: "kept", Limit: 20})
+	if !indexLangHasRecord(symFixed.Records, "src/Cut.kt", "kept", "func") {
+		t.Fatalf("sym after fix = %+v", symFixed.Records)
+	}
+	if check := indexLangSummary(t, indexLangRun(t, res, idxsvc.Request{Action: "check"})); check.Stale {
+		t.Fatalf("check after fix = %+v, want fresh", check)
 	}
 }
 
