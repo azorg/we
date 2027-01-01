@@ -447,6 +447,10 @@ return {
 -- EOF: "idx-rust.lua"
 end)()
 
+---Private index database layer: schema, SQL statements and transactions.
+---@type table
+local store = require("store")
+
 ---Provider identifier registered with we.index.register.
 ---@type string
 local PROVIDER_ID = "rust"
@@ -471,14 +475,6 @@ local SCAN_BATCH = 256
 ---@type integer
 local FILE_BATCH = 40
 
----Number of records inserted by one multi-row INSERT statement.
----@type integer
-local INSERT_ROWS = 12
-
----Page size of files table scans (the host query row cap).
----@type integer
-local PAGE_ROWS = 5000
-
 ---Host error fragments that make one workspace file skippable.
 ---@type string[]
 local SKIP_MARKERS = {
@@ -488,22 +484,6 @@ local SKIP_MARKERS = {
   "path denied",
   "symlink not allowed",
 }
-
----Multi-row record insert statement prefix (nine columns per row).
----@type string
-local RECORD_INSERT = 'INSERT INTO records(path, start, "end", line, kind, name, owner, language, status) VALUES '
-
----Upsert statement of one files table row.
----@type string
-local FILE_REPLACE = "INSERT OR REPLACE INTO files(path, size, mtime, sha, language, lines, status, records) VALUES(?,?,?,?,?,?,?,?)"
-
----Upsert statement of one meta key.
----@type string
-local META_REPLACE = "INSERT OR REPLACE INTO meta(key, value) VALUES(?, ?)"
-
----Record column list shared by every structured query.
----@type string
-local RECORD_COLUMNS = 'path, start, "end", line, kind, name, language'
 
 ---Map of lowercase file extension to analyzer language name.
 ---@type table<string, string>
@@ -612,94 +592,6 @@ local function count_lines(content)
       return lines
     end
   end
-end
-
----Cached handle of the private index database for this runtime.
----@type table|nil
-local db_handle = nil
-
----Return the cached private index database handle.
----@return table Host database handle bound to this provider and root.
-local function open_db()
-  if db_handle == nil then
-    db_handle = we.index.db.open()
-  end
-  return db_handle
-end
-
----Report whether the private index schema tables exist.
----@param db table Private index database handle.
----@return boolean True when the meta table is present.
-local function schema_ready(db)
-  local rows = db:query("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'meta'", {}, 1)
-  return rows[1] ~= nil
-end
-
----Create the private index schema when it is absent.
----@param db table Private index database handle.
-local function ensure_schema(db)
-  if schema_ready(db) then
-    return
-  end
-  db:exec("CREATE TABLE IF NOT EXISTS meta(key TEXT PRIMARY KEY, value TEXT)", {})
-  db:exec("CREATE TABLE IF NOT EXISTS files(path TEXT PRIMARY KEY, size INTEGER, mtime INTEGER, sha TEXT, language TEXT, lines INTEGER, status TEXT, records INTEGER)", {})
-  db:exec('CREATE TABLE IF NOT EXISTS records(id INTEGER PRIMARY KEY AUTOINCREMENT, path TEXT, start INTEGER, "end" INTEGER, line INTEGER, kind TEXT, name TEXT, owner TEXT, language TEXT, status TEXT)', {})
-  db:exec("CREATE INDEX IF NOT EXISTS records_name ON records(name)", {})
-  db:exec("CREATE INDEX IF NOT EXISTS records_path ON records(path)", {})
-end
-
----Read all meta keys of the private index database.
----@param db table Private index database handle.
----@return table<string, unknown> Map of meta key to stored value.
-local function read_meta(db)
-  local meta = {}
-  local rows = db:query("SELECT key, value FROM meta", {}, 100)
-  for _, row in ipairs(rows) do
-    meta[row.key] = row.value
-  end
-  return meta
-end
-
----Count the rows of one FROM clause of the private index database.
----@param db table Private index database handle.
----@param clause string Trusted constant FROM clause.
----@return integer Number of matching rows.
-local function count_rows(db, clause)
-  local rows = db:query("SELECT COUNT(*) AS n FROM " .. clause, {}, 1)
-  local value = rows[1] and rows[1].n
-  return tonumber(value) or 0
-end
-
----Return the files, records and partial file counters of the database.
----@param db table Private index database handle.
----@return table Counters with files, records and partial fields.
-local function summary(db)
-  return {
-    files = count_rows(db, "files"),
-    records = count_rows(db, "records"),
-    partial = count_rows(db, "files WHERE status = 'partial'"),
-  }
-end
-
----Load every files table row, paging by path to respect the query cap.
----@param db table Private index database handle.
----@return table<string, table> Map of path to files row.
-local function load_db_files(db)
-  local files = {}
-  local last = ""
-  while true do
-    local rows = db:query("SELECT path, size, mtime, sha, language, status FROM files WHERE path > ? ORDER BY path LIMIT 5000", {last}, PAGE_ROWS)
-    for i, row in ipairs(rows) do
-      files[row.path] = row
-      if i == #rows then
-        last = row.path
-      end
-    end
-    if #rows < PAGE_ROWS then
-      break
-    end
-  end
-  return files
 end
 
 ---Scan the workspace for the extensions owned by this provider.
@@ -860,37 +752,6 @@ local function normalize_rows(rows)
   return out
 end
 
----Delete the records of one path and insert its new rows in batches.
----@param tx table Transaction handle of the private index database.
----@param path string Workspace path of the file.
----@param language string Analyzer language name of the file.
----@param status string File status: complete or partial.
----@param rows table[] Normalized analyzer rows.
-local function insert_records(tx, path, language, status, rows)
-  tx:exec("DELETE FROM records WHERE path = ?", {path})
-  local count = #rows
-  local i = 1
-  while i <= count do
-    local last = math.min(i + INSERT_ROWS - 1, count)
-    local parts, params = {}, {}
-    for k = i, last do
-      local row = rows[k]
-      parts[#parts + 1] = "(?,?,?,?,?,?,?,?,?)"
-      params[#params + 1] = path
-      params[#params + 1] = row.start
-      params[#params + 1] = row.finish
-      params[#params + 1] = row.start
-      params[#params + 1] = row.kind
-      params[#params + 1] = row.name
-      params[#params + 1] = row.owner
-      params[#params + 1] = language
-      params[#params + 1] = status
-    end
-    tx:exec(RECORD_INSERT .. table.concat(parts, ","), params)
-    i = last + 1
-  end
-end
-
 ---Analyze and store one changed file inside the open transaction.
 ---@param tx table Transaction handle of the private index database.
 ---@param file table Changed file entry with path, language, size, mtime, sha.
@@ -902,8 +763,7 @@ local function index_file(tx, file)
     if not skippable(message) then
       error(message, 0)
     end
-    tx:exec("DELETE FROM records WHERE path = ?", {path})
-    tx:exec(FILE_REPLACE, {path, file.size, file.mtime, file.sha, file.language, 0, "skipped", 0})
+    store.skip_file(tx, path, file)
     return
   end
   local status, rows = analyzer.analyze(file.language, content, MAX_ROWS)
@@ -911,50 +771,38 @@ local function index_file(tx, file)
     error("analyzer returned an unknown status", 0)
   end
   local normalized = normalize_rows(rows)
-  insert_records(tx, path, file.language, status, normalized)
-  tx:exec(FILE_REPLACE, {
+  store.replace_records(tx, path, file.language, status, normalized)
+  store.replace_file(tx, {
     path, file.size, file.mtime, file.sha, file.language,
     count_lines(content), status, #normalized,
   })
 end
 
 ---Recompute the counters and publish a ready generation in one transaction.
----@param db table Private index database handle.
 ---@return table Counters with files, records and partial fields.
-local function publish(db)
-  local counts = summary(db)
-  db:transaction(function(tx)
-    tx:exec(META_REPLACE, {"schema", "1"})
-    tx:exec(META_REPLACE, {"version", VERSION})
-    tx:exec(META_REPLACE, {"files", tostring(counts.files)})
-    tx:exec(META_REPLACE, {"records", tostring(counts.records)})
-    tx:exec(META_REPLACE, {"partial", tostring(counts.partial)})
-    tx:exec(META_REPLACE, {"state", "ready"})
-  end)
+local function publish()
+  local counts = store.summary()
+  store.publish(counts, VERSION)
   return counts
 end
 
 ---Synchronize the private index database with the workspace.
 ---Any error leaves meta state at building so the next call rebuilds fully.
----@param db table Private index database handle.
 ---@return table Counters with files, records and partial fields.
-local function sync_index(db)
-  ensure_schema(db)
-  local meta = read_meta(db)
+local function sync_index()
+  store.ensure_schema()
+  local meta = store.read_meta()
   local scan = scan_workspace()
   local prints = fingerprint_paths(scan)
-  local dbfiles = load_db_files(db)
+  local dbfiles = store.load_files()
   local full = tostring(meta.state) ~= "ready" or tostring(meta.version) ~= VERSION
   local changed, removed = diff_files(scan, prints, dbfiles, full)
   if not full and #changed == 0 and #removed == 0 then
-    return summary(db)
+    return store.summary()
   end
-  db:exec(META_REPLACE, {"state", "building"})
+  store.set_meta("state", "building")
   if full then
-    db:transaction(function(tx)
-      tx:exec("DELETE FROM records", {})
-      tx:exec("DELETE FROM files", {})
-    end)
+    store.clear_generation()
   end
   local i = 1
   while i <= #changed do
@@ -963,7 +811,7 @@ local function sync_index(db)
     for k = i, last do
       batch[#batch + 1] = changed[k]
     end
-    db:transaction(function(tx)
+    store.transaction(function(tx)
       for _, file in ipairs(batch) do
         index_file(tx, file)
       end
@@ -971,14 +819,13 @@ local function sync_index(db)
     i = last + 1
   end
   if #removed > 0 then
-    db:transaction(function(tx)
+    store.transaction(function(tx)
       for _, path in ipairs(removed) do
-        tx:exec("DELETE FROM records WHERE path = ?", {path})
-        tx:exec("DELETE FROM files WHERE path = ?", {path})
+        store.delete_path(tx, path)
       end
     end)
   end
-  return publish(db)
+  return publish()
 end
 
 ---Convert queried record rows to the provider wire record table.
@@ -1000,29 +847,18 @@ local function to_records(rows)
   return out
 end
 
----Run one record query with an inlined limit and positional parameters.
----@param db table Private index database handle.
----@param sql string Trusted SQL text whose limit is already inlined.
----@param params table Dense list of positional parameters.
----@param limit integer Maximum number of records to return.
----@return table[] Dense list of wire records.
-local function select_records(db, sql, params, limit)
-  return to_records(db:query(sql, params, limit))
-end
-
 ---Collect literal reference lines of one query over indexed files.
----@param db table Private index database handle.
 ---@param q string Literal text to search for on each line.
 ---@param limit integer Maximum number of reference records.
 ---@return table[] Dense list of refs wire records.
-local function refs_records(db, q, limit)
+local function refs_records(q, limit)
   local out = {}
   if q == "" or limit < 1 then
     return out
   end
   local last = ""
   while #out < limit do
-    local rows = db:query("SELECT path, language, status FROM files WHERE path > ? ORDER BY path LIMIT 5000", {last}, PAGE_ROWS)
+    local rows, more = store.refs_page(last)
     if #rows == 0 then
       break
     end
@@ -1053,7 +889,7 @@ local function refs_records(db, q, limit)
         end
       end
     end
-    if #rows < PAGE_ROWS then
+    if not more then
       break
     end
   end
@@ -1065,13 +901,12 @@ end
 ---@return table Build reply with status, files, records and db-bytes.
 local function build(req)
   local _ = req
-  local db = open_db()
-  local counts = sync_index(db)
+  local counts = sync_index()
   return {
     status = counts.partial > 0 and "partial" or "complete",
     files = counts.files,
     records = counts.records,
-    ["db-bytes"] = we.index.db.size(),
+    ["db-bytes"] = store.bytes(),
     warnings = {},
   }
 end
@@ -1098,41 +933,30 @@ local function query(req)
   elseif limit > 500 then
     limit = 500
   end
-  local db = open_db()
-  local counts = sync_index(db)
+  local counts = sync_index()
   local status = counts.partial > 0 and "partial" or "complete"
   if action == "refs" then
-    return {status = status, records = refs_records(db, q, limit), truncated = false}
+    return {status = status, records = refs_records(q, limit), truncated = false}
   end
   local records = {}
   if action == "search" then
     if q ~= "" then
-      records = select_records(db,
-        "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE instr(lower(name), lower(?)) > 0 ORDER BY path, start, id LIMIT " .. tostring(limit),
-        {q}, limit)
+      records = to_records(store.search_records(q, limit))
     end
   elseif action == "sym" then
     if q ~= "" then
-      records = select_records(db,
-        "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE name = ? ORDER BY path, start LIMIT " .. tostring(limit),
-        {q}, limit)
+      records = to_records(store.sym_exact(q, limit))
       if #records == 0 then
-        records = select_records(db,
-          "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE instr(name, ?) > 0 ORDER BY path, start LIMIT " .. tostring(limit),
-          {q}, limit)
+        records = to_records(store.sym_contains(q, limit))
       end
     end
   elseif action == "file" then
     if q ~= "" then
-      records = select_records(db,
-        "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE instr(lower(path), lower(?)) > 0 ORDER BY path, start LIMIT " .. tostring(limit),
-        {q}, limit)
+      records = to_records(store.file_records(q, limit))
     end
   end
   if action == "export" then
-    local rows = select_records(db,
-      "SELECT " .. RECORD_COLUMNS .. " FROM records ORDER BY path, start, id LIMIT " .. tostring(limit + 1),
-      {}, limit + 1)
+    local rows = to_records(store.export_records(limit + 1))
     local truncated = false
     if #rows > limit then
       truncated = true
@@ -1149,25 +973,24 @@ end
 local function status(req)
   local _ = req
   local ok, reply = pcall(function()
-    local db = open_db()
-    if not schema_ready(db) then
+    if not store.schema_ready() then
       return {
         status = "complete",
         state = "missing",
         files = 0,
         records = 0,
-        ["db-bytes"] = we.index.db.size(),
+        ["db-bytes"] = store.bytes(),
         ["contract-version"] = CONTRACT,
       }
     end
-    local meta = read_meta(db)
-    local counts = summary(db)
+    local meta = store.read_meta()
+    local counts = store.summary()
     local state = "missing"
     if tostring(meta.state) == "ready" and tostring(meta.version) == VERSION then
       state = "stale"
       local scan = scan_workspace()
       local prints = fingerprint_paths(scan)
-      local dbfiles = load_db_files(db)
+      local dbfiles = store.load_files()
       if files_fresh(scan, prints, dbfiles) then
         state = "fresh"
       end
@@ -1177,7 +1000,7 @@ local function status(req)
       state = state,
       files = counts.files,
       records = counts.records,
-      ["db-bytes"] = we.index.db.size(),
+      ["db-bytes"] = store.bytes(),
       ["contract-version"] = CONTRACT,
     }
   end)

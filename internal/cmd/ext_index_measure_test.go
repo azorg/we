@@ -21,18 +21,7 @@ func copyIndexMeasureExtension(t *testing.T, root, name string) string {
 	t.Helper()
 	src := filepath.Join("..", "..", "extensions", name)
 	dst := filepath.Join(root, name)
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, file := range []string{"manifest.yaml", "main.lua"} {
-		data, err := os.ReadFile(filepath.Join(src, file))
-		if err != nil {
-			t.Fatalf("read %s/%s: %v", name, file, err)
-		}
-		if err := os.WriteFile(filepath.Join(dst, file), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	copyExtensionDir(t, src, dst)
 	return dst
 }
 

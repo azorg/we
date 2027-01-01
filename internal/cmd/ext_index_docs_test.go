@@ -33,18 +33,7 @@ func indexDocsDir() string {
 func copyIndexDocsExtension(t *testing.T, root string) string {
 	t.Helper()
 	dst := filepath.Join(root, "index-docs")
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"manifest.yaml", "main.lua"} {
-		data, err := os.ReadFile(filepath.Join(indexDocsDir(), name))
-		if err != nil {
-			t.Fatalf("read extension %s: %v", name, err)
-		}
-		if err := os.WriteFile(filepath.Join(dst, name), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	copyExtensionDir(t, indexDocsDir(), dst)
 	return dst
 }
 

@@ -83,6 +83,12 @@ Embedded Python analyzer descriptor copied from the reference analyzer.
 
 - `@type table`
 
+### `local store`
+
+Private index database layer: schema, SQL statements and transactions.
+
+- `@type table`
+
 ### `local PROVIDER_ID`
 
 Provider identifier registered with we.index.register.
@@ -119,6 +125,38 @@ Number of changed files written inside one transaction.
 
 - `@type integer`
 
+### `local SKIP_MARKERS`
+
+Host error fragments that make one workspace file skippable.
+
+- `@type string[]`
+
+### `local EXT_LANGUAGE`
+
+Map of lowercase file extension to analyzer language name.
+
+- `@type table<string, string>`
+
+### `local EXTENSIONS`
+
+Sorted list of file extensions the provider indexes.
+
+- `@type string[]`
+
+### `_index_python`
+
+Pure helpers exposed to the Lua unit tests.
+
+- `@type table<string, unknown>`
+
+### `local M`
+
+Private index database layer: schema creation, every SQL statement,
+transactions and paged queries. The extension keeps all SQL in this
+module; main.lua holds the business logic and calls these functions.
+
+- `@type table`
+
 ### `local INSERT_ROWS`
 
 Number of records inserted by one multi-row INSERT statement.
@@ -130,12 +168,6 @@ Number of records inserted by one multi-row INSERT statement.
 Page size of files table scans (the host query row cap).
 
 - `@type integer`
-
-### `local SKIP_MARKERS`
-
-Host error fragments that make one workspace file skippable.
-
-- `@type string[]`
 
 ### `local RECORD_INSERT`
 
@@ -161,29 +193,11 @@ Record column list shared by every structured query.
 
 - `@type string`
 
-### `local EXT_LANGUAGE`
-
-Map of lowercase file extension to analyzer language name.
-
-- `@type table<string, string>`
-
-### `local EXTENSIONS`
-
-Sorted list of file extensions the provider indexes.
-
-- `@type string[]`
-
 ### `local db_handle`
 
 Cached handle of the private index database for this runtime.
 
 - `@type table|nil`
-
-### `_index_python`
-
-Pure helpers exposed to the Lua unit tests.
-
-- `@type table<string, unknown>`
 
 ## Functions and methods
 
@@ -214,54 +228,6 @@ Count the lines of file content without allocating the line list.
 
 - `@param content string File content to measure.`
 - `@return integer Number of lines; an empty file has zero lines.`
-
-### `local open_db()`
-
-Return the cached private index database handle.
-
-- `@return table Host database handle bound to this provider and root.`
-
-### `local schema_ready(db)`
-
-Report whether the private index schema tables exist.
-
-- `@param db table Private index database handle.`
-- `@return boolean True when the meta table is present.`
-
-### `local ensure_schema(db)`
-
-Create the private index schema when it is absent.
-
-- `@param db table Private index database handle.`
-
-### `local read_meta(db)`
-
-Read all meta keys of the private index database.
-
-- `@param db table Private index database handle.`
-- `@return table<string, unknown> Map of meta key to stored value.`
-
-### `local count_rows(db, clause)`
-
-Count the rows of one FROM clause of the private index database.
-
-- `@param db table Private index database handle.`
-- `@param clause string Trusted constant FROM clause.`
-- `@return integer Number of matching rows.`
-
-### `local summary(db)`
-
-Return the files, records and partial file counters of the database.
-
-- `@param db table Private index database handle.`
-- `@return table Counters with files, records and partial fields.`
-
-### `local load_db_files(db)`
-
-Load every files table row, paging by path to respect the query cap.
-
-- `@param db table Private index database handle.`
-- `@return table<string, table> Map of path to files row.`
 
 ### `local scan_workspace()`
 
@@ -305,16 +271,6 @@ Validate and normalize analyzer rows before they reach the database.
 - `@param rows table[] Rows returned by analyzer.analyze.`
 - `@return table[] Normalized rows with kind, name, owner, start and finish.`
 
-### `local insert_records(tx, path, language, status, rows)`
-
-Delete the records of one path and insert its new rows in batches.
-
-- `@param tx table Transaction handle of the private index database.`
-- `@param path string Workspace path of the file.`
-- `@param language string Analyzer language name of the file.`
-- `@param status string File status: complete or partial.`
-- `@param rows table[] Normalized analyzer rows.`
-
 ### `local index_file(tx, file)`
 
 Analyze and store one changed file inside the open transaction.
@@ -322,19 +278,17 @@ Analyze and store one changed file inside the open transaction.
 - `@param tx table Transaction handle of the private index database.`
 - `@param file table Changed file entry with path, language, size, mtime, sha.`
 
-### `local publish(db)`
+### `local publish()`
 
 Recompute the counters and publish a ready generation in one transaction.
 
-- `@param db table Private index database handle.`
 - `@return table Counters with files, records and partial fields.`
 
-### `local sync_index(db)`
+### `local sync_index()`
 
 Synchronize the private index database with the workspace.
 Any error leaves meta state at building so the next call rebuilds fully.
 
-- `@param db table Private index database handle.`
 - `@return table Counters with files, records and partial fields.`
 
 ### `local to_records(rows)`
@@ -344,21 +298,10 @@ Convert queried record rows to the provider wire record table.
 - `@param rows table[] Rows selected from the records table.`
 - `@return table[] Dense list of wire records.`
 
-### `local select_records(db, sql, params, limit)`
-
-Run one record query with an inlined limit and positional parameters.
-
-- `@param db table Private index database handle.`
-- `@param sql string Trusted SQL text whose limit is already inlined.`
-- `@param params table Dense list of positional parameters.`
-- `@param limit integer Maximum number of records to return.`
-- `@return table[] Dense list of wire records.`
-
-### `local refs_records(db, q, limit)`
+### `local refs_records(q, limit)`
 
 Collect literal reference lines of one query over indexed files.
 
-- `@param db table Private index database handle.`
 - `@param q string Literal text to search for on each line.`
 - `@param limit integer Maximum number of reference records.`
 - `@return table[] Dense list of refs wire records.`
@@ -396,3 +339,153 @@ Register the provider with the host when the index API is present.
 Register hook: the extension registers no tools, commands or hooks.
 
 - `@return table Empty extension registration.`
+
+### `local handle()`
+
+Return the cached private index database handle.
+
+- `@return table Host database handle bound to this provider and root.`
+
+### `M.bytes()`
+
+Return the total size of the private database and its sidecar files.
+
+- `@return integer Total bytes accounted against the index quota.`
+
+### `M.schema_ready()`
+
+Report whether the private index schema tables exist.
+
+- `@return boolean True when the meta table is present.`
+
+### `M.ensure_schema()`
+
+Create the private index schema when it is absent.
+
+### `M.read_meta()`
+
+Read all meta keys of the private index database.
+
+- `@return table<string, unknown> Map of meta key to stored value.`
+
+### `local count_rows(clause)`
+
+Count the rows of one trusted constant FROM clause.
+
+- `@param clause string Trusted constant FROM clause.`
+- `@return integer Number of matching rows.`
+
+### `M.summary()`
+
+Return the files, records and partial file counters of the database.
+
+- `@return table Counters with files, records and partial fields.`
+
+### `M.load_files()`
+
+Load every files table row, paging by path to respect the query cap.
+
+- `@return table<string, table> Map of path to files row.`
+
+### `M.refs_page(last)`
+
+Select one page of indexed files for the literal reference scan.
+
+- `@param last string Last path of the previous page, empty for the first page.`
+- `@return table[] Dense list of files rows with path, language and status.`
+- `@return boolean True when another page may follow.`
+
+### `M.set_meta(key, value)`
+
+Write one meta key.
+
+- `@param key string Meta key.`
+- `@param value string Meta value.`
+
+### `M.transaction(fn)`
+
+Run one explicit transaction over the private database.
+
+- `@param fn function Callback that receives the transaction handle.`
+
+### `M.clear_generation()`
+
+Delete every indexed row of one generation inside one transaction.
+
+### `M.delete_path(tx, path)`
+
+Delete one path from the records and files tables.
+
+- `@param tx table Transaction handle.`
+- `@param path string Workspace path of the file.`
+
+### `M.replace_records(tx, path, language, status, rows)`
+
+Delete the records of one path and insert its new rows in batches.
+
+- `@param tx table Transaction handle.`
+- `@param path string Workspace path of the file.`
+- `@param language string Analyzer language name of the file.`
+- `@param status string File status: complete or partial.`
+- `@param rows table[] Normalized analyzer rows.`
+
+### `M.replace_file(tx, fields)`
+
+Upsert one files table row.
+
+- `@param tx table Transaction handle.`
+- `@param fields table Dense list of the nine files column values.`
+
+### `M.skip_file(tx, path, file)`
+
+Store one skipped file: drop its records and write a skipped files row.
+
+- `@param tx table Transaction handle.`
+- `@param path string Workspace path of the file.`
+- `@param file table Changed file entry with size, mtime, sha and language.`
+
+### `M.publish(counts, version)`
+
+Publish a ready generation in one transaction.
+
+- `@param counts table Counters with files, records and partial fields.`
+- `@param version string Provider version stored in the meta table.`
+
+### `M.search_records(q, limit)`
+
+Select records whose name contains the query, case-insensitive.
+
+- `@param q string Non-empty query text.`
+- `@param limit integer Maximum number of records.`
+- `@return table[] Dense list of record rows.`
+
+### `M.sym_exact(q, limit)`
+
+Select records whose name equals the query exactly.
+
+- `@param q string Non-empty query text.`
+- `@param limit integer Maximum number of records.`
+- `@return table[] Dense list of record rows.`
+
+### `M.sym_contains(q, limit)`
+
+Select records whose name contains the query as a substring.
+
+- `@param q string Non-empty query text.`
+- `@param limit integer Maximum number of records.`
+- `@return table[] Dense list of record rows.`
+
+### `M.file_records(q, limit)`
+
+Select records whose path contains the query, case-insensitive.
+
+- `@param q string Non-empty query text.`
+- `@param limit integer Maximum number of records.`
+- `@return table[] Dense list of record rows.`
+
+### `M.export_records(limit)`
+
+Select one page of all records in export order.
+
+- `@param limit integer Maximum number of records.`
+- `@return table[] Dense list of record rows.`

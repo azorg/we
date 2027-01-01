@@ -34,18 +34,7 @@ func indexCFamilyDir() string {
 func copyIndexCFamilyExtension(t *testing.T, root string) string {
 	t.Helper()
 	dst := filepath.Join(root, "index-c-family")
-	if err := os.MkdirAll(dst, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	for _, name := range []string{"manifest.yaml", "main.lua"} {
-		data, err := os.ReadFile(filepath.Join(indexCFamilyDir(), name))
-		if err != nil {
-			t.Fatalf("read extension %s: %v", name, err)
-		}
-		if err := os.WriteFile(filepath.Join(dst, name), data, 0o644); err != nil {
-			t.Fatal(err)
-		}
-	}
+	copyExtensionDir(t, indexCFamilyDir(), dst)
 	return dst
 }
 
