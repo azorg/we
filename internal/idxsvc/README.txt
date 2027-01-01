@@ -290,6 +290,9 @@ type Record struct {
 	// Name is the declared name, reference or title.
 	Name string `json:"name,omitempty"`
 
+	// Owner is the declaring scope, such as the class or receiver of a method.
+	Owner string `json:"owner,omitempty"`
+
 	// Language is the language name of the record.
 	Language string `json:"language,omitempty"`
 

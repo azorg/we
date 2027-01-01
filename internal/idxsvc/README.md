@@ -160,7 +160,7 @@ var (
 ```
 
 <a name="FormatRecords"></a>
-## func [FormatRecords](<format.go#L45-L69>)
+## func [FormatRecords](<format.go#L45-L47>)
 
 FormatRecords renders records as compact, redacted, deduplicated and
 deterministically ordered text lines. Empty input yields "no matches" and a
@@ -197,7 +197,7 @@ func ServeMCP(ctx context.Context, reg *Registry, serverVersion string, in io.Re
 ```
 
 <a name="BuildSummary"></a>
-## type [BuildSummary](<types.go#L226-L256>)
+## type [BuildSummary](<types.go#L229-L259>)
 
 BuildSummary aggregates build, check and stats counters across providers.
 
@@ -236,7 +236,7 @@ type BuildSummary struct {
 ```
 
 <a name="ConflictError"></a>
-## type [ConflictError](<types.go#L323-L335>)
+## type [ConflictError](<types.go#L326-L338>)
 
 ConflictError reports an ambiguous coverage overlap between two providers.
 
@@ -257,7 +257,7 @@ type ConflictError struct {
 ```
 
 <a name="ConflictError.Error"></a>
-### func (*ConflictError) [Error](<types.go#L338-L341>)
+### func (*ConflictError) [Error](<types.go#L341-L344>)
 
 Error implements the error interface.
 
@@ -290,7 +290,7 @@ type Decl struct {
 ```
 
 <a name="Diagnostic"></a>
-## type [Diagnostic](<types.go#L139-L148>)
+## type [Diagnostic](<types.go#L142-L151>)
 
 Diagnostic is one non-fatal selection or provider finding.
 
@@ -308,7 +308,7 @@ type Diagnostic struct {
 ```
 
 <a name="Filters"></a>
-## type [Filters](<types.go#L127-L136>)
+## type [Filters](<types.go#L130-L139>)
 
 Filters narrows provider selection.
 
@@ -326,7 +326,7 @@ type Filters struct {
 ```
 
 <a name="Options"></a>
-## type [Options](<types.go#L259-L280>)
+## type [Options](<types.go#L262-L283>)
 
 Options bounds one facade call. Zero values select the defaults.
 
@@ -356,7 +356,7 @@ type Options struct {
 ```
 
 <a name="Provider"></a>
-## type [Provider](<types.go#L117-L124>)
+## type [Provider](<types.go#L120-L127>)
 
 Provider is an external index provider implementing the contract
 operations build, query and status.
@@ -373,7 +373,7 @@ type Provider interface {
 ```
 
 <a name="ProviderStatus"></a>
-## type [ProviderStatus](<types.go#L151-L175>)
+## type [ProviderStatus](<types.go#L154-L178>)
 
 ProviderStatus is the per-provider outcome of one facade call.
 
@@ -406,7 +406,7 @@ type ProviderStatus struct {
 ```
 
 <a name="Record"></a>
-## type [Record](<types.go#L80-L113>)
+## type [Record](<types.go#L80-L116>)
 
 Record is one structured provider hit. Records are untrusted provider data
 validated and sanitized by the facade.
@@ -430,6 +430,9 @@ type Record struct {
 
 	// Name is the declared name, reference or title.
 	Name string `json:"name,omitempty"`
+
+	// Owner is the declaring scope, such as the class or receiver of a method.
+	Owner string `json:"owner,omitempty"`
 
 	// Language is the language name of the record.
 	Language string `json:"language,omitempty"`
@@ -535,7 +538,7 @@ func (r *Registry) Remove(id string)
 ```
 
 <a name="Registry.Run"></a>
-### func (*Registry) [Run](<execute.go#L105-L173>)
+### func (*Registry) [Run](<execute.go#L105-L107>)
 
 Run executes one facade action: selection, budgeted fan-out, reply
 validation, merging/deduplication/ordering/limits, the completeness matrix,
@@ -607,7 +610,7 @@ func (r *Registry) SetRoot(root string)
 ```
 
 <a name="Request"></a>
-## type [Request](<types.go#L178-L196>)
+## type [Request](<types.go#L181-L199>)
 
 Request is one facade call.
 
@@ -634,7 +637,7 @@ type Request struct {
 ```
 
 <a name="Result"></a>
-## type [Result](<types.go#L199-L223>)
+## type [Result](<types.go#L202-L226>)
 
 Result is the aggregated outcome of one facade call.
 
