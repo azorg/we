@@ -1,0 +1,37 @@
+{
+  "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+  "repetitions": 5,
+  "extra_files": ["internal/cmd/idx.go", "internal/idxsvc/execute.go", "internal/linewrap/split.go", "internal/tui/footer.go", "internal/tui/mermaid.go", "pkg/markdown/wrap.go", "pkg/textwidth/wrap.go", "extensions/index-go/store.lua", "extensions/index-lua/store.lua"],
+  "symbol_and_search": [
+    {"id":"mermaid", "source":"tasks:01", "action":"sym", "query":"hasMermaidFence", "rows":[["internal/tui/mermaid.go",12,24,"hasMermaidFence",""]]},
+    {"id":"wrap", "source":"tasks:03", "action":"sym", "query":"Wrap", "rows":[["pkg/markdown/wrap.go",8,8,"Wrap",""],["pkg/textwidth/wrap.go",13,40,"Wrap",""]]},
+    {"id":"wrap-splitter", "source":"tasks:03", "action":"sym", "query":"Split", "rows":[["internal/linewrap/split.go",38,100,"Split",""]]},
+    {"id":"go-owner", "question":"Which Run belongs to Registry rather than the CLI applet?", "action":"sym", "query":"Run", "rows":[["internal/cmd/idx.go",147,187,"Run","idxApp"],["internal/idxsvc/execute.go",105,107,"Run","Registry"]]},
+    {"id":"go-qualified", "action":"sym", "query":"Registry.Run", "rows":[], "applied_target":["internal/idxsvc/execute.go",105,107,"Run","Registry"]},
+    {"id":"lua-ambiguous", "question":"Which trim_text belongs to prompt-rules rather than conformance?", "action":"sym", "query":"trim_text", "rows":[["extensions/conformance/main.lua",23,30,"trim_text",""],["extensions/prompt-rules/main.lua",77,84,"trim_text",""]]},
+    {"id":"lua-owner", "question":"Find both store search_records functions and distinguish mirroring paths from owner names.", "action":"sym", "query":"search_records", "rows":[["extensions/index-go/store.lua",245,249,"search_records","M"],["extensions/index-lua/store.lua",225,229,"search_records","M"]]},
+    {"id":"lua-qualified", "action":"sym", "query":"M.search_records", "rows":[], "applied_target":["extensions/index-lua/store.lua",225,229,"search_records","M"]},
+    {"id":"go-search", "question":"Find TUI observation-footer functions using a mixed-case fragment, not an exact name.", "action":"search", "query":"oBsErVaTiOnFoOtErLiNe", "rows":[["internal/tui/subagent.go",931,949,"observationFooterLines","session"],["internal/tui/subagent.go",951,1013,"fullObservationFooterLine1","session"],["internal/tui/subagent.go",1015,1094,"fullObservationFooterLine2","session"],["internal/tui/subagent.go",1096,1127,"compactObservationFooterLine","session"]]},
+    {"id":"lua-search", "action":"search", "query":"RuLeS_", "rows":[["extensions/prompt-rules/main.lua",347,362,"rules_status",""],["extensions/prompt-rules/main.lua",366,383,"rules_show",""],["extensions/prompt-rules/main.lua",388,410,"rules_command",""]]}
+  ],
+  "abc_symbol_spans": {"go":[241,244], "lua":[226,241]},
+  "refs": [
+    {"id":"tui-txrx", "source":"tasks:02", "query":"bytesize.Format(", "provider":"go", "frequency":"rare", "manual_callers":[["internal/tui/footer.go",302,307,"byteUsageSegments"],["internal/tui/subagent.go",743,775,"subagentPickerItem"],["internal/tui/subagent.go",1015,1094,"fullObservationFooterLine2"]]},
+    {"id":"wrap-call", "source":"tasks:03", "query":"linewrap.Split(", "provider":"go", "frequency":"rare"},
+    {"id":"go-absent", "query":"bytesize.FormatUint(", "provider":"go", "frequency":"absent"},
+    {"id":"lua-absent", "query":"WAVEfmt!", "provider":"lua", "frequency":"absent"},
+    {"id":"lua-trailing-spaces", "query":"WAVEfmt  ", "provider":"lua", "frequency":"absent", "edge":"Two trailing spaces; must not match the one-space source literal."},
+    {"id":"common-go", "query":"return", "provider":"go", "frequency":"common", "limit":500},
+    {"id":"common-lua", "query":"return", "provider":"lua", "frequency":"common", "limit":500},
+    {"id":"common-default", "query":"return", "frequency":"common", "effective_limit":200},
+    {"id":"common-ceiling", "query":"return", "frequency":"common", "limit":999, "effective_limit":500},
+    {"id":"common-go-limit", "query":"return", "provider":"go", "frequency":"common", "limit":3},
+    {"id":"common-lua-limit", "query":"return", "provider":"lua", "frequency":"common", "limit":3}
+  ],
+  "limit_probes": [
+    {"id":"search-limit", "from":"go-search", "limit":2},
+    {"id":"sym-limit", "from":"go-owner", "limit":1},
+    {"id":"file-limit", "from":"outline-go-small", "limit":1, "top_record":{"path":"pkg/bytesize/format.go","start":12,"kind":"const","name":"formatScale"}},
+    {"id":"negative-limit", "action":"refs", "query":"return", "limit":-1, "expected_rc":2}
+  ]
+}

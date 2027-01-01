@@ -243,6 +243,29 @@ func TestExtensionShortcutEditorScope(t *testing.T) {
 	}
 }
 
+func TestBusyVoiceReadShortcut(t *testing.T) {
+	for _, key := range []string{"alt+r", "alt+j"} {
+		s := &session{ui: NewUIHost(), busy: true, editBuffer: []rune("draft"), cursor: 2}
+		s.opts.VoiceReadShortcut = key
+		calls := 0
+		s.opts.ExtensionShortcuts = map[string]func(context.Context, ext.ShortcutEditor) (bool, error){
+			key: func(_ context.Context, editor ext.ShortcutEditor) (bool, error) {
+				calls++
+				if editor.Read != nil || editor.Prepare != nil || editor.Schedule != nil || editor.Reserve != nil {
+					t.Fatal("busy handler received editor access")
+				}
+				return true, nil
+			},
+		}
+		s.handleKeyName(t.Context(), key, 0, nil)
+		s.wizard = true
+		s.handleKeyName(t.Context(), key, 0, nil)
+		if calls != 1 || !s.busy || string(s.editBuffer) != "draft" || s.cursor != 2 {
+			t.Fatalf("%s: calls=%d busy=%v draft=%q cursor=%d", key, calls, s.busy, string(s.editBuffer), s.cursor)
+		}
+	}
+}
+
 func TestExtensionEscapeShortcutClaim(t *testing.T) {
 	claimed := 0
 	s := &session{ui: NewUIHost(), editBuffer: []rune("draft"), cursor: 5}

@@ -278,6 +278,14 @@ func (d *DB) Commit(ctx context.Context) error {
 	if ctx == nil {
 		ctx = context.Background()
 	}
+	if d.conn.AutocommitEnabled() {
+		// SQLite already rolled back the explicit transaction.
+		d.inTx = false
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return errors.New("no active transaction")
+	}
 	if err := ctx.Err(); err != nil {
 		rollbackLocked(d.conn)
 		d.inTx = false
@@ -324,8 +332,11 @@ func (d *DB) Rollback(ctx context.Context) error {
 	if !d.inTx {
 		return errors.New("no active transaction")
 	}
-	if err := execInternal(d.conn, "ROLLBACK"); err != nil {
-		return mapSQLError(err)
+	// SQLITE_FULL and other errors can roll back the transaction in SQLite.
+	if !d.conn.AutocommitEnabled() {
+		if err := execInternal(d.conn, "ROLLBACK"); err != nil {
+			return mapSQLError(err)
+		}
 	}
 	d.inTx = false
 	return nil

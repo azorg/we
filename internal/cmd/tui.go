@@ -885,6 +885,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		ExtensionChoices:   extensionSettingsChoices,
 		ExtensionNames:     extensionManagementNames,
 		ExtensionShortcuts: extRes.shortcuts,
+		VoiceReadShortcut:  extRes.voiceReadShortcut,
 		ExtensionCommands: func() []tui.ExtensionCommand {
 			out := make([]tui.ExtensionCommand, 0, len(extRes.commands))
 			for _, c := range extRes.commands {

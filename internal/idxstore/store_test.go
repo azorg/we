@@ -705,6 +705,61 @@ func TestQuotaSQLiteFull(t *testing.T) {
 	}
 }
 
+func TestQuotaSQLiteFullExplicitCleanup(t *testing.T) {
+	ctx := context.Background()
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	for _, cleanup := range []string{"rollback", "commit", "canceled commit"} {
+		t.Run(cleanup, func(t *testing.T) {
+			s, _ := testStore(t, 32<<10)
+			db := mustOpen(t, s, "prov", testRoot(t))
+			t.Cleanup(func() {
+				if err := db.Close(); err != nil {
+					t.Errorf("Close: %v", err)
+				}
+			})
+			mustExec(t, db, `CREATE TABLE t(id INTEGER PRIMARY KEY, v BLOB)`)
+			mustExec(t, db, `INSERT INTO t(id) VALUES(1)`)
+			if err := db.Begin(ctx); err != nil {
+				t.Fatalf("Begin: %v", err)
+			}
+			mustExec(t, db, `INSERT INTO t(id) VALUES(2)`)
+			if _, _, err := db.Exec(ctx, `INSERT INTO t(v) VALUES(zeroblob(131072))`, nil); !errors.Is(err, ErrQuota) {
+				t.Fatalf("oversized Exec = %v, want ErrQuota", err)
+			}
+			if !db.conn.AutocommitEnabled() {
+				t.Fatal("SQLite did not auto-rollback after SQLITE_FULL")
+			}
+
+			switch cleanup {
+			case "rollback":
+				if err := db.Rollback(canceled); err != nil {
+					t.Errorf("Rollback after SQLite auto-rollback = %v, want nil", err)
+				}
+			case "commit":
+				if err := db.Commit(ctx); err == nil || err.Error() != "no active transaction" {
+					t.Errorf("Commit after SQLite auto-rollback = %v, want no active transaction", err)
+				}
+			case "canceled commit":
+				if err := db.Commit(canceled); !errors.Is(err, context.Canceled) {
+					t.Errorf("Commit with canceled context = %v, want context.Canceled", err)
+				}
+			}
+
+			if err := db.Begin(ctx); err != nil {
+				t.Fatalf("Begin on reused handle: %v", err)
+			}
+			mustExec(t, db, `INSERT INTO t(id) VALUES(3)`)
+			if err := db.Commit(ctx); err != nil {
+				t.Fatalf("Commit on reused handle: %v", err)
+			}
+			if ids := queryInts(t, db, `SELECT id FROM t ORDER BY id`); !reflect.DeepEqual(ids, []int64{1, 3}) {
+				t.Fatalf("rows after cleanup and reuse = %v, want [1 3]", ids)
+			}
+		})
+	}
+}
+
 func TestTotalBytesRemoveProviders(t *testing.T) {
 	s, base := testStore(t, 0)
 	root := testRoot(t)

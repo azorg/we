@@ -1499,11 +1499,15 @@ func (s *session) handleKeyName(ctx context.Context, key string, fd uintptr, out
 			return
 		}
 	}
-	if run := s.opts.ExtensionShortcuts[key]; run != nil && action == "" && !s.busy && s.compacting == nil &&
+	if run := s.opts.ExtensionShortcuts[key]; run != nil && action == "" && (!s.busy || key == s.opts.VoiceReadShortcut) && s.compacting == nil &&
 		len(comps) == 0 && !s.inputHistoryDisabled() && !s.ui.OverlayBlocking() {
 		mod, letter, _ := strings.Cut(key, "+")
 		if (mod == "ctrl" || mod == "alt") && len(letter) == 1 && letter[0] >= 'a' && letter[0] <= 'z' {
-			if _, err := run(ctx, s.shortcutEditor(ctx)); err != nil {
+			var editor ext.ShortcutEditor
+			if !s.busy {
+				editor = s.shortcutEditor(ctx)
+			}
+			if _, err := run(ctx, editor); err != nil {
 				s.sayService(s.tr("shortcut.failed"))
 			}
 			return

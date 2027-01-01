@@ -243,7 +243,7 @@ func (r *LuaRuntime) luaDBHandleTableWithTimeout(handle DBHandle, name string, a
 			L.RaiseError("db.transaction: %v", err)
 			return 0
 		}
-		txTable := r.luaDBHandleTable(handle, name, false)
+		txTable := r.luaDBHandleTableWithTimeout(handle, name, false, luaDBTimeout)
 		L.Push(fn)
 		L.Push(txTable)
 		if callErr := L.PCall(1, 1, nil); callErr != nil {

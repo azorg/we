@@ -249,7 +249,7 @@ func callMCPTool(ctx context.Context, reg *Registry, name string, raw json.RawMe
 		req.Query = firstNonEmpty(args.Name, args.Query)
 	case "refs":
 		req.Action = "refs"
-		req.Query = firstNonEmpty(args.Name, args.Query)
+		req.Query = firstNonBlank(args.Name, args.Query)
 	case "file":
 		req.Action = "file"
 		req.Path = firstNonEmpty(args.Path, args.Query)
@@ -307,9 +307,14 @@ func truncateMCPText(text string) string {
 
 // firstNonEmpty returns the first non-empty trimmed string.
 func firstNonEmpty(values ...string) string {
+	return strings.TrimSpace(firstNonBlank(values...))
+}
+
+// firstNonBlank selects a non-blank string without changing its literal value.
+func firstNonBlank(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {
-			return strings.TrimSpace(v)
+			return v
 		}
 	}
 	return ""

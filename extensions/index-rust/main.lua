@@ -505,10 +505,6 @@ local VERSION = tostring(analyzer.version)
 ---@type integer
 local SCAN_BATCH = 256
 
----Number of changed files written inside one transaction.
----@type integer
-local FILE_BATCH = 40
-
 ---Host error fragments that make one workspace file skippable.
 ---@type string[]
 local SKIP_MARKERS = {
@@ -812,54 +808,35 @@ local function index_file(tx, file)
   })
 end
 
----Recompute the counters and publish a ready generation in one transaction.
----@return table Counters with files, records and partial fields.
-local function publish()
-  local counts = store.summary()
-  store.publish(counts, VERSION)
-  return counts
-end
-
 ---Synchronize the private index database with the workspace.
----Any error leaves meta state at building so the next call rebuilds fully.
+---A failed publication leaves the previously committed generation intact.
 ---@return table Counters with files, records and partial fields.
 local function sync_index()
   store.ensure_schema()
   local meta = store.read_meta()
+  local dbfiles = store.load_files()
   local scan = scan_workspace()
   local prints = fingerprint_paths(scan)
-  local dbfiles = store.load_files()
   local full = tostring(meta.state) ~= "ready" or tostring(meta.version) ~= VERSION
   local changed, removed = diff_files(scan, prints, dbfiles, full)
   if not full and #changed == 0 and #removed == 0 then
     return store.summary()
   end
-  store.set_meta("state", "building")
-  if full then
-    store.clear_generation()
-  end
-  local i = 1
-  while i <= #changed do
-    local last = math.min(i + FILE_BATCH - 1, #changed)
-    local batch = {}
-    for k = i, last do
-      batch[#batch + 1] = changed[k]
+  return store.transaction(function(tx)
+    store.check_generation(tx, meta, dbfiles)
+    if full then
+      store.clear_generation(tx)
     end
-    store.transaction(function(tx)
-      for _, file in ipairs(batch) do
-        index_file(tx, file)
-      end
-    end)
-    i = last + 1
-  end
-  if #removed > 0 then
-    store.transaction(function(tx)
-      for _, path in ipairs(removed) do
-        store.delete_path(tx, path)
-      end
-    end)
-  end
-  return publish()
+    for _, file in ipairs(changed) do
+      index_file(tx, file)
+    end
+    for _, path in ipairs(removed) do
+      store.delete_path(tx, path)
+    end
+    local counts = store.summary(tx)
+    store.publish(tx, counts, VERSION)
+    return counts
+  end)
 end
 
 ---Convert queried record rows to the provider wire record table.
@@ -970,24 +947,27 @@ local function query(req)
   end
   local counts = sync_index()
   local status = counts.partial > 0 and "partial" or "complete"
+  -- Give the facade one extra match so it can cap the merged result
+  -- without treating normal pagination as an incomplete provider reply.
+  local probe_limit = limit + 1
   if action == "refs" then
-    return {status = status, records = refs_records(q, limit), truncated = false}
+    return {status = status, records = refs_records(q, probe_limit), truncated = false}
   end
   local records = {}
   if action == "search" then
     if q ~= "" then
-      records = to_records(store.search_records(q, limit))
+      records = to_records(store.search_records(q, probe_limit))
     end
   elseif action == "sym" then
     if q ~= "" then
-      records = to_records(store.sym_exact(q, limit))
+      records = to_records(store.sym_exact(q, probe_limit))
       if #records == 0 then
-        records = to_records(store.sym_contains(q, limit))
+        records = to_records(store.sym_contains(q, probe_limit))
       end
     end
   elseif action == "file" then
     if q ~= "" then
-      records = to_records(store.file_records(q, limit))
+      records = to_records(store.file_records(q, probe_limit))
     end
   end
   if action == "export" then

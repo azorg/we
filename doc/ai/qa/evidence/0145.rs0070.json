@@ -1,0 +1,757 @@
+{
+  "schema": "rs0070.shareable-evidence.v1",
+  "source_root": "dist/rs-0070",
+  "extraction": {
+    "method": "Offline Python allowlists and anchored log extraction from existing runs, not a rerun. SHA-256 covers original file bytes; keys are relative to source_root.",
+    "we": "Join summary and samples to each frozen oracle by case ID. Group identical actual fields across repeats; missing/extra examples are bounded at five each. Cutoff signal is supplemental, not part of the we harness pass. The main file-limit raw cap passes but the cap precedes the function-only filter.",
+    "linux": "Join harness samples and oracle by case ID. Anchor modes allow additional rows. Null truncation is not asserted. Boot mismatch is a start-line convention (expected 1000, actual 999); dense cap precedes the pin-macro filter. Neither case was rescored. Full-root warm timing was deferred.",
+    "lifecycle": "Count Go JSON test/subtest events, Lua PASS lines, and fixture command/assert rows separately. Parse EXIT and MEASURE markers. Reduce SQLite snapshots to physical row counts and metadata state. Quota expectations come from fixture assertions; tiny fixture timings use RESULTS.txt or command wall_ms.",
+    "live": "Use ordered run rows with outcomes, usage and tool counts only. Preserve boolean preview and direct-control flags. Strict null is ungraded; timeout stays an attempted cell. The interrupted preflight is separate.",
+    "timing": "Milliseconds unless labeled otherwise. Timing triples are min, median, max. Index and grep work differ; timings are descriptive, not controlled comparisons."
+  },
+  "source_sha256": {
+    "lifecycle/RESULTS.txt": "138b381fa07bdfeb0c1a9c59e768e6bc16938404f595548da02580f180a1f476",
+    "lifecycle/binary.log": "033db5a9a150c1aadca7b0fdb59d6e4e538850f26f637ac3ec17530f3346671e",
+    "lifecycle/build.log": "c1dfd500b1566ce621c567a33725cea407b1ed8f39ccd260079b41bd8c7ad09d",
+    "lifecycle/cmd.log": "31260a55af2b5e398910b431eea75ad058cfa43fd9b607936b7ddf83a4b9074b",
+    "lifecycle/core.log": "aa9d49f188d6f14fd7596cb87c951f1b09371575ecdd0314aa9d4fda67dc540d",
+    "lifecycle/fixture.jsonl": "a705cc06f88b3093a8069dd6b423182da4b9337f12dafda076e5e140697b74d8",
+    "lifecycle/fixture.py": "86b1e79de4bd2bf0f0810213f94847ad424bafe331992e8d5d65dbe0499b90b2",
+    "lifecycle/lua.log": "957bc0158eaa0fe7fe232222a2b3ec6c54a2d1f46e7356b369265730a7f03310",
+    "lifecycle/maps.log": "f7d062d13d26f694559a6b551029c0765cb94a16bc938ca26dcce38e32e12cdb",
+    "lifecycle/perf.log": "eea88ab3939f447fcf150cd5484c970d21e8c669ca5fbff040b44acff138be7a",
+    "linux/README.md": "9f15c7dce5d8da8541c6c1c059525ff84d70980c28bc32c81bc9d33c21ff3a3b",
+    "linux/cases.json": "08658fa853512a27201c3bf1be55d31f93c155a95d29ebd4e395a825fdc3afd4",
+    "linux/run-01/evidence.json": "5fb7ccc452a4bf0b886e14dfe3dafc518ee0ac7ea0eaf80e2b774a3444193c0c",
+    "linux/run-01/oracle.json": "b4e5a25a19a9bc393c299d11783ba36816929041e2c364652a59793b46dd2d19",
+    "linux/run.py": "24bc7fac791da934394128c677cad78839fcaa2d196074f91013d55105998abc",
+    "live/controls.json": "574facb79be4f0e67903d7ddc98f460c20ad113e8abf2fa0557b01311f323aca",
+    "live/finished.json": "eed26ab6cc2f9b522c8b9b7fe15dc6369c351b207b3bf651d1f959d1cefb37c4",
+    "live/interrupted/README.md": "25662c4d10a49f8cdf4d46efff38591aa0f25e5dfbc0bbfa32ccdb625148148e",
+    "live/interrupted/controls.json": "3cb6d858b3a236549745eaf05e786cd63c5e7b8130755c0d7b59df585e334ded",
+    "live/interrupted/oracle.json": "c3b05af890ac0ff32529bbc543fba178e05e8b60612bcbbc18ed6ef093aed222",
+    "live/interrupted/preview.json": "e0d4fd6a5a37f116cbd5196dd296553b0a2a43a15de65f009e608727a7eab768",
+    "live/oracle.json": "483c9124652f1f3c956f3ebda5f3827413fccbc92a0d52f1549bba6285cdadb1",
+    "live/pilot.py": "c478623b25557a71cf0b0c154938dce7e5be40186639d815c06402278ed4790c",
+    "live/preview.json": "fbc59b78438b4ffeee5a69f4860aac72f32732537d00fc8dc7e3d91080cc7bea",
+    "live/runs.jsonl": "d5fac0280e44d9d071a3cc5a197963ef8e97a2666edf23fe4ca06806a745fe50",
+    "live/tasks.json": "19555e435ecd5b27de32d534516cdce87432b2f741f3b2454c4b415bb7dd1211",
+    "we/README.md": "19971da4e3b78da50367fb887f1589158cf1bfc22e944d4ce16b50b54c4759e6",
+    "we/cases.json": "3c6b17cef43c6826afa60d688050d4a98f6622b7bcf30d4960fa4baf89060a6b",
+    "we/evidence.json": "2d5e2216a174fa4a1d1f81f8f141a64289d7807fac4ee23f737b780934217a23",
+    "we/oracle.json": "5709eb5997366f6e57a681a6bac22043595e79a637bc8826a97be0beb4905bf3",
+    "we/pilot/evidence.json": "b6bc9a979ab29a2720ff18fd1a406a165a78ced9227341907ea438e226d85a5a",
+    "we/pilot/oracle.json": "6136210735cdfdf5a8a2142167a40f812aad61f5b308ad9a361896b703b7d039",
+    "we/replay.py": "a18a2e04d5eaaddf4a3bacab134b984da75ac23746e8fd07ee96c2294c3e1c62",
+    "we/setup-failure/evidence.json": "a91f6a2ef376eec80a83912d7b5d388b097694dc0df60fc82673909960794586",
+    "we/setup-failure/oracle.json": "a3f83ac0142750a6967c7fc9c9f663741f0011f3c5d7f72c229f5f2fe80c66ab"
+  },
+  "we": {
+    "main": {
+      "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+      "binary_sha256": "f66a02295a11d0d9dab93fef2522cf6fe74fcfec01c1543caaef913950ed84ed",
+      "oracle_sha256": "5709eb5997366f6e57a681a6bac22043595e79a637bc8826a97be0beb4905bf3",
+      "repetitions": 5,
+      "cli_timeout_s": 30,
+      "bytes_in_scope": 163104,
+      "loc_in_scope": 5297,
+      "files_in_scope": {".lua": 5, ".go": 11},
+      "compiler": {"rc": 0, "ms": 645.943, "bytes": 0, "stderr_bytes": 0},
+      "frozen": {
+        "script_sha256": "a18a2e04d5eaaddf4a3bacab134b984da75ac23746e8fd07ee96c2294c3e1c62",
+        "cases_sha256": "3c6b17cef43c6826afa60d688050d4a98f6622b7bcf30d4960fa4baf89060a6b"
+      },
+      "script_matches_current_copy": true,
+      "case_set_matches_current_copy": true,
+      "stages": [
+        {
+          "action": "check",
+          "rc": 1,
+          "ms": 13.782,
+          "bytes": 246,
+          "stderr_bytes": 0,
+          "index": {"files": 0, "records": 0, "db-bytes": 0, "contract-version": 1, "stale": true},
+          "providers": [{"id": "go", "state": "missing", "status": "complete"}, {"id": "lua", "state": "missing", "status": "complete"}]
+        },
+        {
+          "action": "build",
+          "rc": 0,
+          "ms": 113.392,
+          "bytes": 287,
+          "stderr_bytes": 0,
+          "index": {"files": 16, "records": 266, "db-bytes": 106496, "contract-version": 1},
+          "providers": [
+            {"id": "go", "status": "complete", "files": 11, "records": 179, "db-bytes": 61440},
+            {"id": "lua", "status": "complete", "files": 5, "records": 87, "db-bytes": 45056}
+          ]
+        },
+        {
+          "action": "check",
+          "rc": 0,
+          "ms": 15.333,
+          "bytes": 319,
+          "stderr_bytes": 0,
+          "index": {"files": 16, "records": 266, "db-bytes": 106496, "contract-version": 1},
+          "providers": [
+            {"id": "go", "state": "fresh", "status": "complete", "files": 11, "records": 179, "db-bytes": 61440},
+            {"id": "lua", "state": "fresh", "status": "complete", "files": 5, "records": 87, "db-bytes": 45056}
+          ]
+        }
+      ],
+      "cases": [
+        {"id": "outline-go-small", "action": "file", "passes": 5, "samples": 5, "idx_ms": [14.142, 14.867, 15.55], "grep_ms": [2.037, 2.132, 2.155], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 4, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "outline-go-medium", "action": "file", "passes": 5, "samples": 5, "idx_ms": [14.309, 15.097, 15.201], "grep_ms": [1.729, 1.844, 2.131], "grep_unstable": 0, "expected": {"rc": 0, "rows": 5, "uncapped_rows": 5, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 5, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 7, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "outline-lua-medium", "action": "file", "passes": 5, "samples": 5, "idx_ms": [14.622, 15.027, 16.494], "grep_ms": [1.848, 2.186, 2.252], "grep_unstable": 0, "expected": {"rc": 0, "rows": 8, "uncapped_rows": 8, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 8, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 8, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "outline-lua-large", "action": "file", "passes": 5, "samples": 5, "idx_ms": [13.88, 14.293, 15.749], "grep_ms": [1.883, 1.927, 2.231], "grep_unstable": 0, "expected": {"rc": 0, "rows": 16, "uncapped_rows": 16, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 16, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 16, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "mermaid", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.544, 14.99, 15.466], "grep_ms": [2.122, 2.392, 2.457], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "wrap", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.799, 15.909, 16.2], "grep_ms": [2.062, 2.17, 2.459], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "wrap-splitter", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.318, 15.116, 16.345], "grep_ms": [2.131, 2.436, 2.492], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-owner", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.929, 15.014, 16.434], "grep_ms": [2.113, 2.407, 2.745], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-qualified", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.421, 15.832, 16.26], "grep_ms": [2.235, 2.399, 2.553], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_examples": 0, "finds_target": false, "missing_examples": 0, "pass": true, "rc": 1, "returned_total": 0, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-ambiguous", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [15.161, 15.561, 16.382], "grep_ms": [2.026, 2.164, 2.452], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-owner", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.692, 15.266, 15.653], "grep_ms": [2.043, 2.442, 2.56], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-qualified", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.61, 15.141, 16.404], "grep_ms": [1.985, 2.166, 2.456], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_examples": 0, "finds_target": false, "missing_examples": 0, "pass": true, "rc": 1, "returned_total": 0, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-search", "action": "search", "passes": 5, "samples": 5, "idx_ms": [14.562, 14.941, 15.456], "grep_ms": [2.213, 2.511, 2.532], "grep_unstable": 0, "expected": {"rc": 0, "rows": 4, "uncapped_rows": 4, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 4, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 4, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-search", "action": "search", "passes": 5, "samples": 5, "idx_ms": [14.792, 15.132, 15.875], "grep_ms": [2.112, 2.204, 2.523], "grep_unstable": 0, "expected": {"rc": 0, "rows": 3, "uncapped_rows": 3, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 3, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 3, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-go", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.022, 15.282, 15.929], "grep_ms": [2.083, 2.338, 2.496], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-lua", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.899, 15.328, 15.992], "grep_ms": [2.063, 2.382, 2.459], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "tui-txrx", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [18.61, 19.488, 21.328], "grep_ms": [1.925, 2.259, 2.351], "grep_unstable": 0, "expected": {"rc": 0, "rows": 6, "uncapped_rows": 6, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 6, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 6, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "wrap-call", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [18.958, 19.694, 19.936], "grep_ms": [1.828, 2.124, 2.349], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-absent", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [18.733, 19.955, 20.25], "grep_ms": [1.909, 1.967, 2.237], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 1, "returned_total": 0, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-absent", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [15.521, 16.363, 18.941], "grep_ms": [1.88, 2.069, 2.138], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 1, "returned_total": 0, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-trailing-spaces", "action": "refs", "passes": 0, "samples": 5, "idx_ms": [16.237, 16.339, 18.19], "grep_ms": [1.806, 1.979, 2.174], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 1, "missing_examples": 0, "pass": false, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-go", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [23.219, 24.543, 25.711], "grep_ms": [2.043, 2.351, 2.383], "grep_unstable": 0, "expected": {"rc": 0, "rows": 371, "uncapped_rows": 371, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 371, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 371, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-lua", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [17.977, 18.755, 19.187], "grep_ms": [1.78, 1.915, 2.242], "grep_unstable": 0, "expected": {"rc": 0, "rows": 178, "uncapped_rows": 178, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 178, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 178, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-default", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [20.714, 22.345, 24.322], "grep_ms": [2.004, 2.398, 2.509], "grep_unstable": 0, "expected": {"rc": 0, "rows": 200, "uncapped_rows": 549, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 200, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 200, "signals_cutoff": true, "status": "complete", "truncated": true, "repeats": 5}]},
+        {"id": "common-ceiling", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [25.871, 26.451, 26.584], "grep_ms": [2.072, 2.133, 2.474], "grep_unstable": 0, "expected": {"rc": 0, "rows": 500, "uncapped_rows": 549, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 500, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 500, "signals_cutoff": true, "status": "complete", "truncated": true, "repeats": 5}]},
+        {"id": "common-go-limit", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [15.072, 15.516, 16.014], "grep_ms": [2.023, 2.278, 2.352], "grep_unstable": 0, "expected": {"rc": 0, "rows": 3, "uncapped_rows": 371, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 3, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 3, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-lua-limit", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [14.219, 14.582, 16.483], "grep_ms": [1.817, 1.961, 2.416], "grep_unstable": 0, "expected": {"rc": 0, "rows": 3, "uncapped_rows": 178, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 3, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 3, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-hint", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [19.48, 20.151, 20.627], "grep_ms": [2.179, 2.196, 2.271], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-wav", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [15.371, 16.343, 16.487], "grep_ms": [1.712, 1.856, 2.105], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "search-limit", "action": "search", "passes": 5, "samples": 5, "idx_ms": [15.17, 15.237, 16.18], "grep_ms": [2.362, 2.592, 2.636], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 4, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "sym-limit", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.175, 14.756, 16.643], "grep_ms": [2.007, 2.202, 2.506], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "file-limit", "action": "file", "passes": 0, "samples": 5, "idx_ms": [14.251, 14.888, 15.31], "grep_ms": [2.026, 2.134, 2.175], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 0, "extra_examples": 0, "missing_examples": 1, "pass": false, "raw_cap_pass": true, "rc": 0, "returned_total": 1, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "negative-limit", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [3.73, 3.83, 4.14], "expected": {"rc": 2, "stdout_bytes": 0, "negative_limit_diagnostic": true}, "actual": [{"negative_limit_diagnostic": true, "pass": true, "rc": 2, "stdout_bytes": 0, "repeats": 5}]}
+      ],
+      "totals": {"cases": 33, "attempts": 165, "passes": 155, "failed_cases": 2, "grep_attempts": 160, "grep_unstable": 0}
+    },
+    "pilot": {
+      "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+      "binary_sha256": "f66a02295a11d0d9dab93fef2522cf6fe74fcfec01c1543caaef913950ed84ed",
+      "oracle_sha256": "6136210735cdfdf5a8a2142167a40f812aad61f5b308ad9a361896b703b7d039",
+      "repetitions": 5,
+      "cli_timeout_s": 30,
+      "bytes_in_scope": 163104,
+      "loc_in_scope": 5297,
+      "files_in_scope": {".lua": 5, ".go": 11},
+      "compiler": {"rc": 0, "ms": 631.812, "bytes": 0, "stderr_bytes": 0},
+      "frozen": {
+        "script_sha256": "1d1e4fca481f4dd3f07a4c13b0bda3be0a279dd0f0711d0b4727d2c24d7c5feb",
+        "cases_sha256": "f2801bb18bfe45bad6adf40231d276a20c17062e80d38a1409e70b6ab70472c0"
+      },
+      "script_matches_current_copy": false,
+      "case_set_matches_current_copy": false,
+      "stages": [
+        {
+          "action": "check",
+          "rc": 1,
+          "ms": 13.612,
+          "bytes": 246,
+          "stderr_bytes": 0,
+          "index": {"files": 0, "records": 0, "db-bytes": 0, "contract-version": 1, "stale": true},
+          "providers": [{"id": "go", "state": "missing", "status": "complete"}, {"id": "lua", "state": "missing", "status": "complete"}]
+        },
+        {
+          "action": "build",
+          "rc": 0,
+          "ms": 103.95,
+          "bytes": 287,
+          "stderr_bytes": 0,
+          "index": {"files": 16, "records": 266, "db-bytes": 106496, "contract-version": 1},
+          "providers": [
+            {"id": "go", "status": "complete", "files": 11, "records": 179, "db-bytes": 61440},
+            {"id": "lua", "status": "complete", "files": 5, "records": 87, "db-bytes": 45056}
+          ]
+        },
+        {
+          "action": "check",
+          "rc": 0,
+          "ms": 15.693,
+          "bytes": 319,
+          "stderr_bytes": 0,
+          "index": {"files": 16, "records": 266, "db-bytes": 106496, "contract-version": 1},
+          "providers": [
+            {"id": "go", "state": "fresh", "status": "complete", "files": 11, "records": 179, "db-bytes": 61440},
+            {"id": "lua", "state": "fresh", "status": "complete", "files": 5, "records": 87, "db-bytes": 45056}
+          ]
+        }
+      ],
+      "cases": [
+        {"id": "outline-go-small", "action": "file", "passes": 5, "samples": 5, "idx_ms": [14.011, 14.494, 15.471], "grep_ms": [1.972, 2.12, 2.267], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 4, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "outline-go-medium", "action": "file", "passes": 5, "samples": 5, "idx_ms": [14.465, 15.222, 15.596], "grep_ms": [2.132, 2.158, 2.215], "grep_unstable": 0, "expected": {"rc": 0, "rows": 5, "uncapped_rows": 5, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 5, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 7, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "outline-lua-medium", "action": "file", "passes": 5, "samples": 5, "idx_ms": [13.529, 14.34, 14.427], "grep_ms": [1.854, 1.868, 1.913], "grep_unstable": 0, "expected": {"rc": 0, "rows": 8, "uncapped_rows": 8, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 8, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 8, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "outline-lua-large", "action": "file", "passes": 5, "samples": 5, "idx_ms": [14.813, 15.496, 16.09], "grep_ms": [2.093, 2.183, 2.261], "grep_unstable": 0, "expected": {"rc": 0, "rows": 16, "uncapped_rows": 16, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 16, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 16, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "mermaid", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.126, 14.681, 15.14], "grep_ms": [2.05, 2.079, 2.124], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "wrap", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.5, 15.203, 15.587], "grep_ms": [2.445, 2.489, 2.553], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "wrap-splitter", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.538, 14.683, 14.937], "grep_ms": [1.996, 2.158, 2.318], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-owner", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.891, 15.29, 16.299], "grep_ms": [2.372, 2.452, 2.626], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-qualified", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [13.748, 13.907, 14.469], "grep_ms": [1.859, 2.053, 2.381], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_examples": 0, "finds_target": false, "missing_examples": 0, "pass": true, "rc": 1, "returned_total": 0, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-ambiguous", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.447, 14.92, 15.283], "grep_ms": [2.392, 2.401, 2.431], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-owner", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.27, 14.871, 15.692], "grep_ms": [1.955, 2.121, 2.232], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-qualified", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.821, 15.156, 16.101], "grep_ms": [2.306, 2.485, 2.502], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_examples": 0, "finds_target": false, "missing_examples": 0, "pass": true, "rc": 1, "returned_total": 0, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-search", "action": "search", "passes": 5, "samples": 5, "idx_ms": [15.045, 15.292, 15.542], "grep_ms": [2.089, 2.206, 2.221], "grep_unstable": 0, "expected": {"rc": 0, "rows": 4, "uncapped_rows": 4, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 4, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 4, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-search", "action": "search", "passes": 5, "samples": 5, "idx_ms": [14.512, 16.087, 16.704], "grep_ms": [2.308, 2.516, 2.578], "grep_unstable": 0, "expected": {"rc": 0, "rows": 3, "uncapped_rows": 3, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 3, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 3, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-go", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.152, 14.761, 14.902], "grep_ms": [2.084, 2.165, 2.421], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-lua", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [14.225, 15.169, 15.578], "grep_ms": [2.399, 2.487, 2.53], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "tui-txrx", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [19.206, 19.82, 20.416], "grep_ms": [1.958, 1.993, 2.199], "grep_unstable": 0, "expected": {"rc": 0, "rows": 6, "uncapped_rows": 6, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 6, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 6, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "wrap-call", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [19.587, 20.311, 20.822], "grep_ms": [2.225, 2.259, 2.265], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "go-absent", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [18.424, 18.663, 19.019], "grep_ms": [1.896, 1.922, 2.231], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 1, "returned_total": 0, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "lua-absent", "action": "refs", "passes": 0, "samples": 5, "idx_ms": [16.389, 17.737, 18.627], "grep_ms": [2.125, 2.18, 2.201], "grep_unstable": 0, "expected": {"rc": 1, "rows": 0, "uncapped_rows": 0, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 1, "missing_examples": 0, "pass": false, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-go", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [23.223, 23.765, 24.559], "grep_ms": [1.929, 2.012, 2.291], "grep_unstable": 0, "expected": {"rc": 0, "rows": 371, "uncapped_rows": 371, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 371, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 371, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-lua", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [18.613, 19.184, 19.747], "grep_ms": [2.138, 2.23, 2.261], "grep_unstable": 0, "expected": {"rc": 0, "rows": 178, "uncapped_rows": 178, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 178, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 178, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-default", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [21.114, 22.046, 23.033], "grep_ms": [1.936, 2.141, 2.413], "grep_unstable": 0, "expected": {"rc": 0, "rows": 200, "uncapped_rows": 549, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 200, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 200, "signals_cutoff": true, "status": "complete", "truncated": true, "repeats": 5}]},
+        {"id": "common-ceiling", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [26.057, 26.698, 28.51], "grep_ms": [2.406, 2.541, 2.577], "grep_unstable": 0, "expected": {"rc": 0, "rows": 500, "uncapped_rows": 549, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 500, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 500, "signals_cutoff": true, "status": "complete", "truncated": true, "repeats": 5}]},
+        {"id": "common-go-limit", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [14.262, 15.353, 16.442], "grep_ms": [2.017, 2.046, 2.107], "grep_unstable": 0, "expected": {"rc": 0, "rows": 3, "uncapped_rows": 371, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 3, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 3, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "common-lua-limit", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [14.469, 15.22, 15.955], "grep_ms": [2.214, 2.226, 2.273], "grep_unstable": 0, "expected": {"rc": 0, "rows": 3, "uncapped_rows": 178, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 3, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 3, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-hint", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [18.948, 19.253, 19.962], "grep_ms": [1.832, 1.951, 1.989], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "abc-wav", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [15.99, 16.619, 18.663], "grep_ms": [2.126, 2.162, 2.182], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 1, "status": "complete", "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "search-limit", "action": "search", "passes": 5, "samples": 5, "idx_ms": [13.905, 14.922, 15.697], "grep_ms": [2.1, 2.318, 2.626], "grep_unstable": 0, "expected": {"rc": 0, "rows": 2, "uncapped_rows": 4, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 2, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 2, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "sym-limit", "action": "sym", "passes": 5, "samples": 5, "idx_ms": [15.297, 15.47, 16.129], "grep_ms": [2.439, 2.511, 2.63], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 1, "extra_examples": 0, "missing_examples": 0, "pass": true, "rc": 0, "returned_total": 1, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "file-limit", "action": "file", "passes": 0, "samples": 5, "idx_ms": [13.944, 15.503, 16.378], "grep_ms": [1.909, 2.052, 2.061], "grep_unstable": 0, "expected": {"rc": 0, "rows": 1, "uncapped_rows": 2, "status": "complete", "stderr_bytes": 0, "cutoff_signal": true}, "actual": [{"compared_rows": 0, "extra_examples": 0, "missing_examples": 1, "pass": false, "rc": 0, "returned_total": 1, "signals_cutoff": false, "status": "complete", "truncated": false, "repeats": 5}]},
+        {"id": "negative-limit", "action": "refs", "passes": 5, "samples": 5, "idx_ms": [3.653, 4.063, 4.962], "expected": {"rc": 2, "stdout_bytes": 0, "negative_limit_diagnostic": true}, "actual": [{"negative_limit_diagnostic": true, "pass": true, "rc": 2, "stdout_bytes": 0, "repeats": 5}]}
+      ],
+      "totals": {"cases": 32, "attempts": 160, "passes": 150, "failed_cases": 2, "grep_attempts": 155, "grep_unstable": 0}
+    },
+    "setup_failure": {
+      "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+      "oracle_sha256": "a3f83ac0142750a6967c7fc9c9f663741f0011f3c5d7f72c229f5f2fe80c66ab",
+      "cli_timeout_s": 30,
+      "bytes_in_scope": 163104,
+      "loc_in_scope": 5297,
+      "files_in_scope": {".lua": 5, ".go": 11},
+      "compiler": {"rc": 1, "ms": 3.754, "bytes": 0, "stderr_bytes": 114},
+      "frozen": {
+        "script_sha256": "f5394bba3c34991873f40527f12e6adff60053ca4c6964563b9ecdbd781a6ec0",
+        "cases_sha256": "f2801bb18bfe45bad6adf40231d276a20c17062e80d38a1409e70b6ab70472c0"
+      },
+      "script_matches_current_copy": false,
+      "case_set_matches_current_copy": false,
+      "attempts": 0,
+      "planned_repetitions": 5,
+      "outcome": "compiler failed before CLI cases"
+    }
+  },
+  "linux": {
+    "repo_revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+    "binary_sha256": "dd030ed625c3ea021d70485211f2e1b58d6606b36669d3c0a0d0833816fbe13e",
+    "oracle_sha256": "b4e5a25a19a9bc393c299d11783ba36816929041e2c364652a59793b46dd2d19",
+    "linux_version": {"VERSION": "7", "PATCHLEVEL": "3", "SUBLEVEL": "11"},
+    "repetitions": 3,
+    "quota_mib": 3072,
+    "slice_files_by_provider": {"c-family": 6, "rust": 3},
+    "slice_lines": 21390,
+    "slice_bytes": 625626,
+    "verified_source_and_copy_after": true,
+    "totals": {"cases": 30, "failed_cases": 7, "attempts": 90, "failures": 21, "grep_unstable": 0, "setup_blockers": 0},
+    "archive": {"bytes": 162726684, "sha256": "8113b22d40f3b971283e134e5c666b3ad7f3874d9c1e9bbc0356ca3ff6cfc65e", "matches_rs0070": true},
+    "frozen": {
+      "script_sha256": "24bc7fac791da934394128c677cad78839fcaa2d196074f91013d55105998abc",
+      "cases_sha256": "08658fa853512a27201c3bf1be55d31f93c155a95d29ebd4e395a825fdc3afd4"
+    },
+    "provider_input_sha256": {
+      "index-c-family": {
+        "manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+        "main.lua": "01364328cb14e18c9ed66c38735f3061f1d65eba6d7e6470c82a57ab437d0d44",
+        "store.lua": "7ece812008e572ed32cfce67a4c34331eddb2bd80c86c67db1b9ec40d8dabdf5"
+      },
+      "index-rust": {
+        "manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+        "main.lua": "a80c74ce1739e80ab55c0c85d9f0f4bbe66284aee5489525e987b6e5109ff5bd",
+        "store.lua": "7ece812008e572ed32cfce67a4c34331eddb2bd80c86c67db1b9ec40d8dabdf5"
+      }
+    },
+    "stages": {
+      "navigation": [
+        {
+          "action": "check",
+          "rc": 1,
+          "wall_ms": 16.752,
+          "user_ms": 16.75,
+          "system_ms": 10.05,
+          "stdout_bytes": 301,
+          "stderr_bytes": 0,
+          "index": {"files": 0, "records": 0, "db-bytes": 0, "contract-version": 1, "stale": true},
+          "providers": [{"id": "c-family", "state": "missing", "status": "complete"}, {"id": "rust", "state": "missing", "status": "complete"}]
+        },
+        {
+          "action": "build",
+          "rc": 0,
+          "wall_ms": 611.116,
+          "user_ms": 930.461,
+          "system_ms": 71.285,
+          "stdout_bytes": 341,
+          "stderr_bytes": 0,
+          "index": {"files": 6, "records": 675, "db-bytes": 163840, "contract-version": 1},
+          "providers": [
+            {"id": "c-family", "status": "complete", "files": 3, "records": 601, "db-bytes": 118784},
+            {"id": "rust", "status": "complete", "files": 3, "records": 74, "db-bytes": 45056}
+          ]
+        },
+        {
+          "action": "check",
+          "rc": 0,
+          "wall_ms": 19.175,
+          "user_ms": 26.947,
+          "system_ms": 2.246,
+          "stdout_bytes": 373,
+          "stderr_bytes": 0,
+          "index": {"files": 6, "records": 675, "db-bytes": 163840, "contract-version": 1},
+          "providers": [
+            {"id": "c-family", "state": "fresh", "status": "complete", "files": 3, "records": 601, "db-bytes": 118784},
+            {"id": "rust", "state": "fresh", "status": "complete", "files": 3, "records": 74, "db-bytes": 45056}
+          ]
+        },
+        {
+          "action": "stats",
+          "rc": 0,
+          "wall_ms": 19.275,
+          "user_ms": 18.256,
+          "system_ms": 12.171,
+          "stdout_bytes": 373,
+          "stderr_bytes": 0,
+          "index": {"files": 6, "records": 675, "db-bytes": 163840, "contract-version": 1},
+          "providers": [
+            {"id": "c-family", "state": "fresh", "status": "complete", "files": 3, "records": 601, "db-bytes": 118784},
+            {"id": "rust", "state": "fresh", "status": "complete", "files": 3, "records": 74, "db-bytes": 45056}
+          ]
+        }
+      ],
+      "dense": [
+        {
+          "action": "check",
+          "rc": 1,
+          "wall_ms": 17.692,
+          "user_ms": 16.028,
+          "system_ms": 10.685,
+          "stdout_bytes": 296,
+          "stderr_bytes": 0,
+          "index": {"files": 0, "records": 0, "db-bytes": 0, "contract-version": 1, "stale": true},
+          "providers": [{"id": "c-family", "state": "missing", "status": "complete"}, {"id": "rust", "state": "missing", "status": "complete"}]
+        },
+        {
+          "action": "build",
+          "rc": 0,
+          "wall_ms": 177.328,
+          "user_ms": 137.208,
+          "system_ms": 32.016,
+          "stdout_bytes": 315,
+          "stderr_bytes": 0,
+          "index": {"files": 1, "records": 1176, "db-bytes": 335872, "contract-version": 1},
+          "providers": [{"id": "c-family", "status": "complete", "files": 1, "records": 1176, "db-bytes": 299008}, {"id": "rust", "status": "complete", "db-bytes": 36864}]
+        },
+        {
+          "action": "check",
+          "rc": 0,
+          "wall_ms": 19.074,
+          "user_ms": 17.881,
+          "system_ms": 11.92,
+          "stdout_bytes": 347,
+          "stderr_bytes": 0,
+          "index": {"files": 1, "records": 1176, "db-bytes": 335872, "contract-version": 1},
+          "providers": [
+            {"id": "c-family", "state": "fresh", "status": "complete", "files": 1, "records": 1176, "db-bytes": 299008},
+            {"id": "rust", "state": "fresh", "status": "complete", "db-bytes": 36864}
+          ]
+        },
+        {
+          "action": "stats",
+          "rc": 0,
+          "wall_ms": 20.146,
+          "user_ms": 24.831,
+          "system_ms": 6.208,
+          "stdout_bytes": 347,
+          "stderr_bytes": 0,
+          "index": {"files": 1, "records": 1176, "db-bytes": 335872, "contract-version": 1},
+          "providers": [
+            {"id": "c-family", "state": "fresh", "status": "complete", "files": 1, "records": 1176, "db-bytes": 299008},
+            {"id": "rust", "state": "fresh", "status": "complete", "db-bytes": 36864}
+          ]
+        }
+      ],
+      "target": [
+        {
+          "action": "check",
+          "rc": 1,
+          "wall_ms": 18.703,
+          "user_ms": 18.948,
+          "system_ms": 11.369,
+          "stdout_bytes": 297,
+          "stderr_bytes": 0,
+          "index": {"files": 0, "records": 0, "db-bytes": 0, "contract-version": 1, "stale": true},
+          "providers": [{"id": "c-family", "state": "missing", "status": "complete"}, {"id": "rust", "state": "missing", "status": "complete"}]
+        },
+        {
+          "action": "build",
+          "rc": 0,
+          "wall_ms": 331.302,
+          "user_ms": 428.726,
+          "system_ms": 48.081,
+          "stdout_bytes": 313,
+          "stderr_bytes": 0,
+          "index": {"files": 2, "records": 257, "db-bytes": 110592, "contract-version": 1},
+          "providers": [{"id": "c-family", "status": "complete", "files": 2, "records": 257, "db-bytes": 73728}, {"id": "rust", "status": "complete", "db-bytes": 36864}]
+        },
+        {
+          "action": "check",
+          "rc": 0,
+          "wall_ms": 18.719,
+          "user_ms": 19.24,
+          "system_ms": 9.62,
+          "stdout_bytes": 345,
+          "stderr_bytes": 0,
+          "index": {"files": 2, "records": 257, "db-bytes": 110592, "contract-version": 1},
+          "providers": [
+            {"id": "c-family", "state": "fresh", "status": "complete", "files": 2, "records": 257, "db-bytes": 73728},
+            {"id": "rust", "state": "fresh", "status": "complete", "db-bytes": 36864}
+          ]
+        },
+        {
+          "action": "stats",
+          "rc": 0,
+          "wall_ms": 21.003,
+          "user_ms": 22.847,
+          "system_ms": 9.139,
+          "stdout_bytes": 345,
+          "stderr_bytes": 0,
+          "index": {"files": 2, "records": 257, "db-bytes": 110592, "contract-version": 1},
+          "providers": [
+            {"id": "c-family", "state": "fresh", "status": "complete", "files": 2, "records": 257, "db-bytes": 73728},
+            {"id": "rust", "state": "fresh", "status": "complete", "db-bytes": 36864}
+          ]
+        }
+      ]
+    },
+    "cases": [
+      {"id": "c-sched-exact", "action": "sym", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [18.449, 19.444, 20.359], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "c-boot-name", "action": "sym", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 2, "attempts": 3, "failed": 3, "warm_idx_ms": [18.237, 20.867, 21.852], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 2, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_count": 1, "failures": ["oracle-rows"], "missing_count": 1, "partial": false, "rc": 0, "rows": 2, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "c-sched-fallback", "action": "sym", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [18.078, 20.388, 22.128], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "rust-init-common", "action": "sym", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 2, "attempts": 3, "failed": 0, "warm_idx_ms": [18.712, 19.04, 20.538], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 2, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 2, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "rust-init-cap", "action": "sym", "corpus": "navigation", "mode": "exact", "effective_limit": 1, "oracle_total": 2, "attempts": 3, "failed": 3, "warm_idx_ms": [17.813, 18.314, 20.732], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": true, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": ["truncation-signal"], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "sym-absent", "action": "sym", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 0, "attempts": 3, "failed": 0, "warm_idx_ms": [20.03, 20.254, 20.738], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 0, "rc": 1, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 1, "rows": 0, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "c-sched-search", "action": "search", "corpus": "navigation", "mode": "anchors", "effective_limit": 200, "oracle_total": 2, "attempts": 3, "failed": 0, "warm_idx_ms": [19.855, 20.263, 20.964], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 2, "rc": 0, "truncated": null, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 2, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "c-rest-search", "action": "search", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [18.158, 19.199, 20.529], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "rust-constants", "action": "search", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 3, "attempts": 3, "failed": 0, "warm_idx_ms": [18.141, 18.233, 19.78], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 3, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 3, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 3, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "rust-constants-cap", "action": "search", "corpus": "navigation", "mode": "exact", "effective_limit": 2, "oracle_total": 3, "attempts": 3, "failed": 3, "warm_idx_ms": [18.008, 19.488, 19.858], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 2, "rc": 0, "truncated": true, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_count": 0, "failures": ["truncation-signal"], "missing_count": 0, "partial": false, "rc": 0, "rows": 2, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "search-absent", "action": "search", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 0, "attempts": 3, "failed": 0, "warm_idx_ms": [18.953, 19.058, 19.212], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 0, "rc": 1, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 1, "rows": 0, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "file-boot-header", "action": "file", "corpus": "navigation", "mode": "anchors", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [20.896, 21.232, 22.996], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": null, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_count": 1, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 2, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "file-rust-minimal", "action": "file", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 3, "attempts": 3, "failed": 0, "warm_idx_ms": [17.659, 19.161, 19.457], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 3, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 3, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 3, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "file-rust-samples", "action": "file", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 5, "attempts": 3, "failed": 0, "warm_idx_ms": [18.373, 18.917, 18.939], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 5, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 5, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 5, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "file-rust-cap", "action": "file", "corpus": "navigation", "mode": "exact", "effective_limit": 1, "oracle_total": 3, "attempts": 3, "failed": 3, "warm_idx_ms": [18.756, 19.995, 20.189], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": true, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": ["truncation-signal"], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "file-rust-time", "action": "file", "corpus": "navigation", "mode": "anchors", "effective_limit": 200, "oracle_total": 8, "attempts": 3, "failed": 0, "warm_idx_ms": [20.372, 20.471, 23.556], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 8, "rc": 0, "truncated": null, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 69, "extra_count": 61, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 69, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "file-absent", "action": "file", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 0, "attempts": 3, "failed": 0, "warm_idx_ms": [18.653, 18.997, 19.591], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 0, "rc": 1, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 1, "rows": 0, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "refs-sched-rare", "action": "refs", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 3, "attempts": 3, "failed": 0, "warm_idx_ms": [32.835, 32.977, 34.615], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [2.365, 2.399, 2.471], "expected": {"rows_or_anchors": 3, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 3, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 3, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "refs-rust-rare", "action": "refs", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 5, "attempts": 3, "failed": 0, "warm_idx_ms": [19.357, 19.926, 20.362], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [1.811, 1.858, 2.18], "expected": {"rows_or_anchors": 5, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 5, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 5, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "refs-absent", "action": "refs", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 0, "attempts": 3, "failed": 0, "warm_idx_ms": [32.905, 34.676, 34.723], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [2.327, 2.391, 2.424], "expected": {"rows_or_anchors": 0, "rc": 1, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 0, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 1, "rows": 0, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "refs-rust-common", "action": "refs", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 35, "attempts": 3, "failed": 3, "warm_idx_ms": [18.99, 19.707, 19.943], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [1.72, 1.825, 1.869], "expected": {"rows_or_anchors": 35, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 37, "extra_count": 2, "failures": ["oracle-rows"], "missing_count": 0, "partial": false, "rc": 0, "rows": 37, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "refs-c-cap", "action": "refs", "corpus": "navigation", "mode": "exact", "effective_limit": 3, "oracle_total": 594, "attempts": 3, "failed": 3, "warm_idx_ms": [20.454, 21.189, 21.983], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [2.607, 2.612, 2.621], "expected": {"rows_or_anchors": 3, "rc": 0, "truncated": true, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 3, "extra_count": 0, "failures": ["truncation-signal"], "missing_count": 0, "partial": false, "rc": 0, "rows": 3, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "refs-mixed-default-cap", "action": "refs", "corpus": "navigation", "mode": "exact", "effective_limit": 200, "oracle_total": 603, "attempts": 3, "failed": 0, "warm_idx_ms": [32.749, 33.268, 33.467], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [2.097, 2.384, 2.676], "expected": {"rows_or_anchors": 200, "rc": 0, "truncated": true, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 200, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 200, "status": "complete", "truncated": true, "repeats": 3}]},
+      {"id": "refs-mixed-hard-cap", "action": "refs", "corpus": "navigation", "mode": "exact", "effective_limit": 500, "oracle_total": 603, "attempts": 3, "failed": 0, "warm_idx_ms": [37.913, 38.67, 42.774], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [2.546, 2.573, 2.671], "expected": {"rows_or_anchors": 500, "rc": 0, "truncated": true, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 500, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 500, "status": "complete", "truncated": true, "repeats": 3}]},
+      {"id": "dense-last-symbol", "action": "sym", "corpus": "dense", "mode": "exact", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [19.465, 19.765, 20.909], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "dense-header-macros", "action": "file", "corpus": "dense", "mode": "exact", "effective_limit": 500, "oracle_total": 1175, "attempts": 3, "failed": 3, "warm_idx_ms": [29.104, 30.099, 35.306], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 500, "rc": 0, "truncated": true, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 499, "extra_count": 0, "failures": ["oracle-rows", "truncation-signal"], "missing_count": 1, "partial": false, "rc": 0, "rows": 500, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "dense-last-ref", "action": "refs", "corpus": "dense", "mode": "exact", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [20.982, 21.513, 22.053], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [2.175, 2.205, 2.255], "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "target-loop-symbol", "action": "sym", "corpus": "target", "mode": "exact", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [18.88, 20.038, 20.962], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "target-host-symbol", "action": "sym", "corpus": "target", "mode": "exact", "effective_limit": 200, "oracle_total": 1, "attempts": 3, "failed": 0, "warm_idx_ms": [18.929, 19.048, 20.137], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 0, "grep_ms": null, "expected": {"rows_or_anchors": 1, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 1, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 1, "status": "complete", "truncated": false, "repeats": 3}]},
+      {"id": "target-known-ref", "action": "refs", "corpus": "target", "mode": "exact", "effective_limit": 200, "oracle_total": 2, "attempts": 3, "failed": 0, "warm_idx_ms": [26.168, 27.615, 32.288], "grep_unstable": 0, "warm_attempts": 3, "grep_attempts": 3, "grep_ms": [2.263, 2.3, 2.303], "expected": {"rows_or_anchors": 2, "rc": 0, "truncated": false, "status": "complete", "partial": false, "stderr_bytes": 0}, "actual": [{"compared_rows": 2, "extra_count": 0, "failures": [], "missing_count": 0, "partial": false, "rc": 0, "rows": 2, "status": "complete", "truncated": false, "repeats": 3}]}
+    ]
+  },
+  "lifecycle": {
+    "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+    "binary_sha256": "66c0e1460cbcf612c0c892640c9126ad42b1540d021ef16c245a842ab9b088a3",
+    "replay": {
+      "core": {"rc": 0, "pass": 553, "fail": 0, "skip": 7},
+      "cmd": {"rc": 0, "pass": 100, "fail": 0, "skip": 3},
+      "lua": {"rc": 0, "test_pass_lines": 213},
+      "maps": {"rc": 0},
+      "build": {"rc": 0}
+    },
+    "go_replay_total": {"pass": 653, "fail": 0, "skip": 10},
+    "perf": {
+      "scope": "~200k-line Go and Markdown in-process fixture",
+      "rc": 0,
+      "repetitions": [
+        {
+          "build_ms": 1621,
+          "files": 120,
+          "records": 1060,
+          "db_bytes": 184320,
+          "partial": false,
+          "query_median_ms": 6,
+          "query_p95_ms": 133,
+          "query_max_ms": 134
+        },
+        {
+          "build_ms": 1563,
+          "files": 120,
+          "records": 1060,
+          "db_bytes": 184320,
+          "partial": false,
+          "query_median_ms": 6,
+          "query_p95_ms": 134,
+          "query_max_ms": 144
+        },
+        {
+          "build_ms": 1624,
+          "files": 120,
+          "records": 1060,
+          "db_bytes": 184320,
+          "partial": false,
+          "query_median_ms": 6,
+          "query_p95_ms": 145,
+          "query_max_ms": 148
+        }
+      ]
+    },
+    "fixture": {
+      "commands": 120,
+      "assertions": {
+        "pass_count": 150,
+        "fail_count": 4,
+        "passed_labels": [
+          "initial.check", "initial.stats", "cold_build", "clean.check",
+          "clean.stats", "go.baseline.mcp.protocol", "go.baseline.anchor", "go.baseline.parity",
+          "go.same_metadata", "go.same_metadata.stale.check", "go.same_metadata.stale.stats", "go.same_metadata.new.mcp.protocol",
+          "go.same_metadata.new.anchor", "go.same_metadata.new.parity", "go.same_metadata.old.mcp.protocol", "go.same_metadata.old.anchor",
+          "go.same_metadata.old.parity", "go.same_metadata.fresh.check", "go.same_metadata.fresh.stats", "lua.baseline.mcp.protocol",
+          "lua.baseline.anchor", "lua.baseline.parity", "lua.same_metadata", "lua.same_metadata.stale.check",
+          "lua.same_metadata.stale.stats", "lua.same_metadata.new.mcp.protocol", "lua.same_metadata.new.anchor", "lua.same_metadata.new.parity",
+          "lua.same_metadata.old.mcp.protocol", "lua.same_metadata.old.anchor", "lua.same_metadata.old.parity", "lua.same_metadata.fresh.check",
+          "lua.same_metadata.fresh.stats", "c.baseline.mcp.protocol", "c.baseline.anchor", "c.baseline.parity",
+          "c.same_metadata", "c.same_metadata.stale.check", "c.same_metadata.stale.stats", "c.same_metadata.new.mcp.protocol",
+          "c.same_metadata.new.anchor", "c.same_metadata.new.parity", "c.same_metadata.old.mcp.protocol", "c.same_metadata.old.anchor",
+          "c.same_metadata.old.parity", "c.same_metadata.fresh.check", "c.same_metadata.fresh.stats", "rs.baseline.mcp.protocol",
+          "rs.baseline.anchor", "rs.baseline.parity", "rs.same_metadata", "rs.same_metadata.stale.check",
+          "rs.same_metadata.stale.stats", "rs.same_metadata.new.mcp.protocol", "rs.same_metadata.new.anchor", "rs.same_metadata.new.parity",
+          "rs.same_metadata.old.mcp.protocol", "rs.same_metadata.old.anchor", "rs.same_metadata.old.parity", "rs.same_metadata.fresh.check",
+          "rs.same_metadata.fresh.stats", "ordinary.stale.check", "ordinary.stale.stats", "ordinary.new.mcp.protocol",
+          "ordinary.new.anchor", "ordinary.new.parity", "ordinary.old.mcp.protocol", "ordinary.old.anchor",
+          "ordinary.old.parity", "ordinary.fresh.check", "ordinary.fresh.stats", "add.stale.check",
+          "add.stale.stats", "add.new.mcp.protocol", "add.new.anchor", "add.new.parity",
+          "add.fresh.check", "add.fresh.stats", "delete.stale.check", "delete.stale.stats",
+          "delete.old.mcp.protocol", "delete.old.anchor", "delete.old.parity", "delete.fresh.check",
+          "delete.fresh.stats", "rename.stale.check", "rename.stale.stats", "rename.new.mcp.protocol",
+          "rename.new.anchor", "rename.new.parity", "rename.old_file", "rename.fresh.check",
+          "rename.fresh.stats", "repeat0.stale.check", "repeat0.stale.stats", "repeat0.new.mcp.protocol",
+          "repeat0.new.anchor", "repeat0.new.parity", "repeat0.old.mcp.protocol", "repeat0.old.anchor",
+          "repeat0.old.parity", "repeat0.fresh.check", "repeat0.fresh.stats", "repeat1.stale.check",
+          "repeat1.stale.stats", "repeat1.new.mcp.protocol", "repeat1.new.anchor", "repeat1.new.parity",
+          "repeat1.old.mcp.protocol", "repeat1.old.anchor", "repeat1.old.parity", "repeat1.fresh.check",
+          "repeat1.fresh.stats", "repeat2.stale.check", "repeat2.stale.stats", "repeat2.new.mcp.protocol",
+          "repeat2.new.anchor", "repeat2.new.parity", "repeat2.old.mcp.protocol", "repeat2.old.anchor",
+          "repeat2.old.parity", "repeat2.fresh.check", "repeat2.fresh.stats", "clean_rebuild",
+          "export.clean_equivalence", "warm.parity.mcp.protocol", "warm.parity.search", "warm.parity.refs",
+          "warm.parity.file", "warm.parity.stats", "warm.refs.grep", "none.build",
+          "none.check", "none.stats", "none.sym", "none.mcp.protocol",
+          "none.mcp.fail_closed", "none.store_absent", "quota.stale.check", "quota.stale.stats",
+          "quota.build.fail_closed", "quota.first_batch_rollback", "quota.sym.fail_closed", "quota.mcp.protocol",
+          "quota.mcp.fail_closed", "quota.recovery.symbol.mcp.protocol", "quota.recovery.symbol.anchor", "quota.recovery.symbol.parity",
+          "quota.rebuilt.check", "quota.rebuilt.stats"
+        ],
+        "failed_labels": ["quota.first_snapshot_preserved", "quota.rollback", "quota.recovery.check", "quota.recovery.stats"]
+      },
+      "timing_ms": {"cold_build": 25.9, "untouched_check": 26.4, "untouched_stats": 25.0},
+      "stale_check_ms": [22.9, 27.0, 29.4],
+      "quota": {
+        "provider": "go",
+        "limit_mib": 1,
+        "oversized_bytes": 1242017,
+        "oversized_fixture_sha256": "464a8da8ad02e70b57c38098e3780a88b4341bd6bc0a5eb6db858a50625cfedc",
+        "snapshots": {
+          "baseline": {"state": "ready", "rows": {"meta": 6, "files": 1, "records": 1}, "matches_baseline": true},
+          "after_build": {"state": "building", "rows": {"meta": 6, "files": 1, "records": 1}, "matches_baseline": false},
+          "after_sym": {"state": "building", "rows": {"meta": 6, "files": 0, "records": 0}, "matches_baseline": false},
+          "after_mcp": {"state": "building", "rows": {"meta": 6, "files": 0, "records": 0}, "matches_baseline": false}
+        },
+        "expected_failed_attempt_snapshot": "baseline",
+        "freshness": {
+          "quota.stale.check": {
+            "expected": {"go_state": "stale", "aggregate_files": 4, "rc": 1},
+            "actual": {"go_state": "stale", "aggregate_files": 4, "rc": 1},
+            "wall_ms": 29.223,
+            "passed": true
+          },
+          "quota.stale.stats": {
+            "expected": {"go_state": "stale", "aggregate_files": 4, "rc": 0},
+            "actual": {"go_state": "stale", "aggregate_files": 4, "rc": 0},
+            "wall_ms": 27.482,
+            "passed": true
+          },
+          "quota.recovery.check": {
+            "expected": {"go_state": "fresh", "aggregate_files": 4, "rc": 0},
+            "actual": {"go_state": "missing", "aggregate_files": 3, "rc": 1},
+            "wall_ms": 24.427,
+            "passed": false
+          },
+          "quota.recovery.stats": {
+            "expected": {"go_state": "fresh", "aggregate_files": 4, "rc": 0},
+            "actual": {"go_state": "missing", "aggregate_files": 3, "rc": 0},
+            "wall_ms": 25.214,
+            "passed": false
+          },
+          "quota.rebuilt.check": {
+            "expected": {"go_state": "fresh", "aggregate_files": 4, "rc": 0},
+            "actual": {"go_state": "fresh", "aggregate_files": 4, "rc": 0},
+            "wall_ms": 25.254,
+            "passed": true
+          },
+          "quota.rebuilt.stats": {
+            "expected": {"go_state": "fresh", "aggregate_files": 4, "rc": 0},
+            "actual": {"go_state": "fresh", "aggregate_files": 4, "rc": 0},
+            "wall_ms": 30.911,
+            "passed": true
+          }
+        },
+        "first_batch_rows_preserved": true,
+        "recovery_symbol_parity": true,
+        "fail_closed": {
+          "build": {"rc": 1, "wall_ms": 631.399, "passed": true, "empty_stdout": true, "quota_diagnostic": true},
+          "sym": {"rc": 1, "wall_ms": 626.61, "passed": true, "empty_stdout": true, "quota_diagnostic": true},
+          "mcp": {"rc": 0, "wall_ms": 629.035, "passed": true, "is_error": true}
+        }
+      }
+    }
+  },
+  "live": {
+    "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+    "binary_sha256": "dd030ed625c3ea021d70485211f2e1b58d6606b36669d3c0a0d0833816fbe13e",
+    "tasks_sha256": "19555e435ecd5b27de32d534516cdce87432b2f741f3b2454c4b415bb7dd1211",
+    "harness_sha256": "c478623b25557a71cf0b0c154938dce7e5be40186639d815c06402278ed4790c",
+    "wall_limit_s": 65,
+    "scheduled": 12,
+    "attempted": 12,
+    "blocked": null,
+    "scope": "descriptive pilot; one attempt per task and arm",
+    "preview": {
+      "go": {
+        "matched": true,
+        "arms": {
+          "A": {"rc": 0, "wall_ms": 19.422, "out_bytes": 4486, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "B": {"rc": 0, "wall_ms": 22.89, "out_bytes": 6271, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "C": {"rc": 0, "wall_ms": 23.882, "out_bytes": 6468, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true}
+        }
+      },
+      "lua": {
+        "matched": true,
+        "arms": {
+          "A": {"rc": 0, "wall_ms": 19.578, "out_bytes": 4453, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "B": {"rc": 0, "wall_ms": 23.375, "out_bytes": 6238, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "C": {"rc": 0, "wall_ms": 23.58, "out_bytes": 6435, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true}
+        }
+      },
+      "c": {
+        "matched": true,
+        "arms": {
+          "A": {"rc": 0, "wall_ms": 19.895, "out_bytes": 4473, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "B": {"rc": 0, "wall_ms": 30.284, "out_bytes": 6258, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "C": {"rc": 0, "wall_ms": 30.708, "out_bytes": 6455, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true}
+        }
+      },
+      "rust": {
+        "matched": true,
+        "arms": {
+          "A": {"rc": 0, "wall_ms": 18.29, "out_bytes": 4508, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "B": {"rc": 0, "wall_ms": 25.201, "out_bytes": 6293, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+          "C": {"rc": 0, "wall_ms": 24.035, "out_bytes": 6490, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true}
+        }
+      }
+    },
+    "controls": [
+      {
+        "task": "go",
+        "idx_pass": true,
+        "grep_pass": true,
+        "read_pass": [true],
+        "build": {"rc": 0, "wall_ms": 26.681},
+        "check": {"rc": 0, "wall_ms": 11.509},
+        "idx": {"rc": 0, "wall_ms": 11.744},
+        "grep": {"rc": 0, "wall_ms": 2.165}
+      },
+      {
+        "task": "lua",
+        "idx_pass": true,
+        "grep_pass": true,
+        "read_pass": [true],
+        "build": {"rc": 0, "wall_ms": 31.336},
+        "check": {"rc": 0, "wall_ms": 12.005},
+        "idx": {"rc": 0, "wall_ms": 12.699},
+        "grep": {"rc": 0, "wall_ms": 2.51}
+      },
+      {
+        "task": "c",
+        "idx_pass": true,
+        "grep_pass": true,
+        "read_pass": [true, true],
+        "build": {"rc": 0, "wall_ms": 625.715},
+        "check": {"rc": 0, "wall_ms": 16.023},
+        "idx": {"rc": 0, "wall_ms": 15.215},
+        "grep": {"rc": 0, "wall_ms": 2.526}
+      },
+      {
+        "task": "rust",
+        "idx_pass": true,
+        "grep_pass": true,
+        "read_pass": [true],
+        "build": {"rc": 0, "wall_ms": 24.02},
+        "check": {"rc": 0, "wall_ms": 10.835},
+        "idx": {"rc": 0, "wall_ms": 11.078},
+        "grep": {"rc": 0, "wall_ms": 2.24}
+      }
+    ],
+    "attempts": [
+      {"task": "go", "arm": "A", "status": "timeout", "strict_correct": false, "rc": 124, "wall_ms": 65004.506, "input_tokens": null, "output_tokens": null, "total_tokens": null, "request_bytes": null, "response_bytes": null, "out_bytes": 139646, "stderr_bytes": 0, "tool_calls": 8, "idx_calls": 0},
+      {"task": "go", "arm": "B", "status": "finished", "strict_correct": false, "rc": 0, "wall_ms": 44537.68, "input_tokens": 14986, "output_tokens": 567, "total_tokens": 15553, "request_bytes": 59404, "response_bytes": 125808, "out_bytes": 63917, "stderr_bytes": 0, "tool_calls": 5, "idx_calls": 0},
+      {"task": "go", "arm": "C", "status": "finished", "strict_correct": true, "rc": 0, "wall_ms": 41412.503, "input_tokens": 12730, "output_tokens": 655, "total_tokens": 13385, "request_bytes": 50858, "response_bytes": 150818, "out_bytes": 76970, "stderr_bytes": 0, "tool_calls": 4, "idx_calls": 1},
+      {"task": "lua", "arm": "B", "status": "finished", "strict_correct": null, "rc": 0, "wall_ms": 42914.464, "input_tokens": 21478, "output_tokens": 581, "total_tokens": 22059, "request_bytes": 84062, "response_bytes": 109834, "out_bytes": 53630, "stderr_bytes": 0, "tool_calls": 7, "idx_calls": 1},
+      {"task": "lua", "arm": "C", "status": "finished", "strict_correct": false, "rc": 0, "wall_ms": 15756.649, "input_tokens": 4521, "output_tokens": 157, "total_tokens": 4678, "request_bytes": 17318, "response_bytes": 22975, "out_bytes": 8260, "stderr_bytes": 0, "tool_calls": 3, "idx_calls": 0},
+      {"task": "lua", "arm": "A", "status": "finished", "strict_correct": null, "rc": 0, "wall_ms": 38195.047, "input_tokens": 6285, "output_tokens": 625, "total_tokens": 6910, "request_bytes": 24109, "response_bytes": 140634, "out_bytes": 73319, "stderr_bytes": 0, "tool_calls": 3, "idx_calls": 0},
+      {"task": "c", "arm": "C", "status": "finished", "strict_correct": true, "rc": 0, "wall_ms": 14515.727, "input_tokens": 6256, "output_tokens": 263, "total_tokens": 6519, "request_bytes": 23462, "response_bytes": 38776, "out_bytes": 12606, "stderr_bytes": 0, "tool_calls": 4, "idx_calls": 1},
+      {"task": "c", "arm": "A", "status": "finished", "strict_correct": true, "rc": 0, "wall_ms": 37986.951, "input_tokens": 14597, "output_tokens": 280, "total_tokens": 14877, "request_bytes": 55923, "response_bytes": 50359, "out_bytes": 36396, "stderr_bytes": 0, "tool_calls": 4, "idx_calls": 0},
+      {"task": "c", "arm": "B", "status": "finished", "strict_correct": true, "rc": 0, "wall_ms": 40726.267, "input_tokens": 15916, "output_tokens": 392, "total_tokens": 16308, "request_bytes": 59660, "response_bytes": 76252, "out_bytes": 47660, "stderr_bytes": 0, "tool_calls": 4, "idx_calls": 0},
+      {"task": "rust", "arm": "A", "status": "finished", "strict_correct": true, "rc": 0, "wall_ms": 14903.349, "input_tokens": 3494, "output_tokens": 189, "total_tokens": 3683, "request_bytes": 13331, "response_bytes": 40982, "out_bytes": 18011, "stderr_bytes": 0, "tool_calls": 2, "idx_calls": 0},
+      {"task": "rust", "arm": "C", "status": "finished", "strict_correct": null, "rc": 0, "wall_ms": 25068.859, "input_tokens": 4649, "output_tokens": 591, "total_tokens": 5240, "request_bytes": 17767, "response_bytes": 125015, "out_bytes": 55430, "stderr_bytes": 0, "tool_calls": 3, "idx_calls": 0},
+      {"task": "rust", "arm": "B", "status": "finished", "strict_correct": true, "rc": 0, "wall_ms": 14956.789, "input_tokens": 6489, "output_tokens": 250, "total_tokens": 6739, "request_bytes": 25056, "response_bytes": 43169, "out_bytes": 15838, "stderr_bytes": 0, "tool_calls": 4, "idx_calls": 0}
+    ],
+    "totals": {"finished": 11, "timeout": 1, "strict_pass": 6, "strict_fail": 3, "ungraded": 3},
+    "interrupted": {
+      "task": "go",
+      "arm": "A",
+      "wrapper_limit_s": 12,
+      "outcome": "interrupted in flight; no captured result or usage",
+      "excluded_from_main_block": true,
+      "earlier_preparation_failed_before_endpoint_traffic": true,
+      "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+      "binary_sha256": "dd030ed625c3ea021d70485211f2e1b58d6606b36669d3c0a0d0833816fbe13e",
+      "preview": {
+        "go": {
+          "matched": true,
+          "arms": {
+            "A": {"rc": 0, "wall_ms": 18.711, "out_bytes": 4486, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+            "B": {"rc": 0, "wall_ms": 26.255, "out_bytes": 6271, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true},
+            "C": {"rc": 0, "wall_ms": 25.578, "out_bytes": 6468, "stderr_bytes": 0, "tools_pass": true, "hint_pass": true}
+          }
+        }
+      },
+      "controls": [
+        {
+          "task": "go",
+          "idx_pass": true,
+          "grep_pass": true,
+          "read_pass": [true],
+          "build": {"rc": 0, "wall_ms": 28.728},
+          "check": {"rc": 0, "wall_ms": 11.773},
+          "idx": {"rc": 0, "wall_ms": 13.962},
+          "grep": {"rc": 0, "wall_ms": 2.171}
+        }
+      ]
+    }
+  }
+}

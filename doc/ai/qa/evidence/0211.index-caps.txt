@@ -1,0 +1,26 @@
+BUG-0211 — compact extract of existing cap regressions, late review and Linux probes
+Base: 015d6e84ec8d3e98dc696b354c6271129208f260; candidate: uncommitted working tree.
+SHA-256 refers to original bytes, not this extract.
+
+$ go test ./internal/cmd -run '^TestExtIndexQuery(CapSignalsTruncation|MaxCap|CapDedup|CapMixed)$' -count=1 -v
+FAIL before: overflow cases on all providers. PASS after: action limits, exact and fallback symbols, duplicate and same-line declarations, mixed providers, 500 vs 501.
+Independent review: the provider fix alone was insufficient. Masking before merge could collapse distinct identities and change order, losing the cap signal; the follow-up found spare capacity on the public slice after masking only its visible prefix. The final correction validates, deduplicates, orders and cuts before masking; text/JSON/records use that same prefix, whose capacity equals its length even on structural error. The late review handoff (rs0070-cont/cap-last) reports PASS on the three focused tests against execute.go Git blob 50903102633cce297b1db16e5be55cb28b01b372. Raw final reviewer output was not located. The earlier dist snapshot and integration logs do not identify the final execute.go blob.
+$ go test ./internal/idxsvc ./internal/cmd -run '^Test(RunTruncation(RedactionCollision|ExplicitProviderCut)|ExtIndexQueryCapRedactionCollision)$' -count=1
+PASS on the final working tree (targeted documentation verification); explicit provider cut still yields partial/fail-closed where required.
+
+Full Linux 7.3.11, copies of a warm store: A1 before/after kept identical ordered prefixes of 20 refs and 500 file records; complete with truncated false -> true. The later warm grep comparison returned the first 20 of 108 C-family refs, truncated=true. Rare C and mixed absent queries still timed out (partial, not clean absence). These are not a cold final acceptance or a general completeness/latency guarantee.
+
+SHA-256
+b524bdddfc299e8ade6a2c96891e8647414b936fe73287d9a9f8f7f21382f667  dist/rs-0070/0211/before.log
+957386e12d84c26b86d1eb45bae5cd14b127c46756b5e99b8f3f6c0639e82290  dist/rs-0070/0211/after.log
+432a116eb0e0da44b7004660cb158d0a3491e53d96d7e6816dd72b28f1efce0d  dist/rs-0070/0211/providers.patch
+111384e498aafe4234f2f82deba15b260945ce5626d6c4a143068c583d47b710  dist/rs-0070/0211/snapshot.sha256 (earlier facade candidate)
+355436d11583d4673df85103e3a7a6107fd8c5e04eb5bd3e4af0d5db289a2a4d  dist/rs-0070/0211/idxsvc.log (earlier facade candidate)
+208da06ce9e7b75288aa58cb047f249687ecfa5f036ad0b81b4bc729be2349e8  dist/rs-0070/0211/index-integration.log (earlier facade candidate)
+5af9736bc7502d5fe589d6dd2191d7e60b631cba51fafac1a37645d68b178bd5  dist/rs-0070/0211/warm.log
+eee78e73def358b12e16c61f32299a81beb3e6b1022ecea661311bce2c7537f1  dist/rs-0070/rs0070-cont-linux/a2-warm-final-copy/results.json
+69c07c0fadc812c49be0542e46e8b2e62eebe2450b95fd641cf512b05520d3f3  internal/idxsvc/execute.go (final reviewed blob)
+38246a6c0bf9f71912682c99d8cc7f12fb9e2b89af82356b35521413a9eedf5a  internal/idxsvc/truncation_collision_test.go
+fa31d62efe85aa8868aacde03f4e2abd115b6947944b6f22f28c88eeeb90d9c8  internal/cmd/ext_index_redaction_cap_test.go
+
+Full gate: pending on the final snapshot.

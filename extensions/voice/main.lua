@@ -1883,7 +1883,7 @@ local function bind()
     registerShortcut(dict, {description = "Control dictation or insert its preview", handler = shortcut_voice})
     registerShortcut(cancel, {description = "Cancel voice capture and playback", handler = shortcut_stop})
     registerShortcut("escape", {description = "Stop voice capture or playback", handler = shortcut_escape})
-    registerShortcut(read, {description = "Toggle spoken answers", handler = shortcut_read})
+    registerShortcut(read, {action = "say-read", description = "Toggle spoken answers", handler = shortcut_read})
     bound.shortcuts = true
   end
   if not bound.renderer and type(registerMessageRenderer) == "function" then

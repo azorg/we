@@ -140,12 +140,6 @@ Number of paths passed to one workspace fingerprint call.
 
 - @type integer
 
-local FILE_BATCH
-
-Number of changed files written inside one transaction.
-
-- @type integer
-
 local SKIP_MARKERS
 
 Host error fragments that make one workspace file skippable.
@@ -189,6 +183,12 @@ local PAGE_ROWS
 Page size of files table scans (the host query row cap).
 
 - @type integer
+
+local FILE_PAGE
+
+Page of fingerprints and file state in path order.
+
+- @type string
 
 local RECORD_INSERT
 
@@ -299,16 +299,10 @@ Analyze and store one changed file inside the open transaction.
 - @param tx table Transaction handle of the private index database.
 - @param file table Changed file entry with path, language, size, mtime, sha.
 
-local publish()
-
-Recompute the counters and publish a ready generation in one transaction.
-
-- @return table Counters with files, records and partial fields.
-
 local sync_index()
 
 Synchronize the private index database with the workspace.
-Any error leaves meta state at building so the next call rebuilds fully.
+A failed publication leaves the previously committed generation intact.
 
 - @return table Counters with files, records and partial fields.
 
@@ -400,23 +394,26 @@ M.ensure_schema()
 
 Create the private index schema when it is absent.
 
-M.read_meta()
+M.read_meta(tx)
 
 Read all meta keys of the private index database.
 
+- @param tx table|nil Existing transaction handle.
 - @return table<string, unknown> Map of meta key to stored value.
 
-local count_rows(clause)
+local count_rows(db, clause)
 
 Count the rows of one trusted constant FROM clause.
 
+- @param db table Database or transaction handle.
 - @param clause string Trusted constant FROM clause.
 - @return integer Number of matching rows.
 
-M.summary()
+M.summary(tx)
 
 Return the files, records and partial file counters of the database.
 
+- @param tx table|nil Existing transaction handle.
 - @return table Counters with files, records and partial fields.
 
 M.load_files()
@@ -439,22 +436,34 @@ Select one page of indexed files for the literal reference scan.
 - @return table[] Dense list of files rows with path, language and status.
 - @return boolean True when another page may follow.
 
-M.set_meta(key, value)
+local same_row(left, right)
 
-Write one meta key.
+Report whether two database rows have the same keys and values.
 
-- @param key string Meta key.
-- @param value string Meta value.
+- @param left table Expected row.
+- @param right table|nil Current row, if it exists.
+- @return boolean True when both rows have identical fields.
+
+M.check_generation(tx, meta, files)
+
+Reject a stale write plan after the transaction has acquired the writer lock.
+
+- @param tx table Transaction handle.
+- @param meta table Meta keys read before scanning.
+- @param files table Files rows read before scanning.
 
 M.transaction(fn)
 
 Run one explicit transaction over the private database.
 
 - @param fn function Callback that receives the transaction handle.
+- @return unknown Callback result after a successful commit.
 
-M.clear_generation()
+M.clear_generation(tx)
 
-Delete every indexed row of one generation inside one transaction.
+Delete every indexed row inside the generation transaction.
+
+- @param tx table Transaction handle.
 
 M.delete_path(tx, path)
 
@@ -488,10 +497,11 @@ Store one skipped file: drop its records and write a skipped files row.
 - @param path string Workspace path of the file.
 - @param file table Changed file entry with size, mtime, sha and language.
 
-M.publish(counts, version)
+M.publish(tx, counts, version)
 
-Publish a ready generation in one transaction.
+Publish ready metadata inside the generation transaction.
 
+- @param tx table Transaction handle.
 - @param counts table Counters with files, records and partial fields.
 - @param version string Provider version stored in the meta table.
 

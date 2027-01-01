@@ -157,7 +157,7 @@ func (d *DB) Begin(ctx context.Context) error
 ```
 
 <a name="DB.Close"></a>
-### func (*DB) [Close](<db.go#L479-L496>)
+### func (*DB) [Close](<db.go#L490-L507>)
 
 Close rolls back an active transaction and closes the connection; further
 calls return an error.
@@ -167,7 +167,7 @@ func (d *DB) Close() error
 ```
 
 <a name="DB.Commit"></a>
-### func (*DB) [Commit](<db.go#L269-L299>)
+### func (*DB) [Commit](<db.go#L269-L307>)
 
 Commit validates the quota and commits the active transaction. A quota or
 context failure rolls the transaction back so the previous committed state
@@ -200,7 +200,7 @@ func (d *DB) Query(ctx context.Context, query string, args []any, maxRows int) (
 ```
 
 <a name="DB.Rollback"></a>
-### func (*DB) [Rollback](<db.go#L317-L332>)
+### func (*DB) [Rollback](<db.go#L325-L343>)
 
 Rollback rolls back the active transaction regardless of context
 cancellation so a failed publication can always release its locks.
@@ -210,7 +210,7 @@ func (d *DB) Rollback(ctx context.Context) error
 ```
 
 <a name="DB.SetUserVersion"></a>
-### func (*DB) [SetUserVersion](<db.go#L443-L475>)
+### func (*DB) [SetUserVersion](<db.go#L454-L486>)
 
 SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
 
@@ -219,7 +219,7 @@ func (d *DB) SetUserVersion(ctx context.Context, version int64) error
 ```
 
 <a name="DB.UserVersion"></a>
-### func (*DB) [UserVersion](<db.go#L426-L440>)
+### func (*DB) [UserVersion](<db.go#L437-L451>)
 
 UserVersion returns PRAGMA user_version for migrations.
 

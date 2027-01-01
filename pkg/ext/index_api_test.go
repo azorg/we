@@ -564,24 +564,39 @@ end
 	}
 }
 
-// slowIndexDBHandle delays Query so the test can observe the index timeout.
+// slowIndexDBHandle delays queries and writes so tests can observe their timeouts.
 type slowIndexDBHandle struct {
 	*fakeDBHandle
 	delay time.Duration
 }
 
-// Query blocks for the configured delay or until the context ends.
-func (s *slowIndexDBHandle) Query(ctx context.Context, query string, args []any, maxRows int) ([]map[string]any, error) {
+func (s *slowIndexDBHandle) wait(ctx context.Context) error {
 	select {
 	case <-time.After(s.delay):
+		return nil
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		return ctx.Err()
+	}
+}
+
+// Query blocks for the configured delay or until the context ends.
+func (s *slowIndexDBHandle) Query(ctx context.Context, query string, args []any, maxRows int) ([]map[string]any, error) {
+	if err := s.wait(ctx); err != nil {
+		return nil, err
 	}
 	return s.fakeDBHandle.Query(ctx, query, args, maxRows)
 }
 
-// TestIndexDBHandleUsesIndexTimeout checks that the private index database
-// handle applies the index budget, not the short extension call timeout.
+// Exec blocks for the configured delay or until the context ends.
+func (s *slowIndexDBHandle) Exec(ctx context.Context, query string, args []any) (int64, int64, error) {
+	if err := s.wait(ctx); err != nil {
+		return 0, 0, err
+	}
+	return s.fakeDBHandle.Exec(ctx, query, args)
+}
+
+// TestIndexDBHandleUsesIndexTimeout checks that both the private index database
+// handle and its transaction handle apply the index budget.
 func TestIndexDBHandleUsesIndexTimeout(t *testing.T) {
 	script := `
 we.index.register({

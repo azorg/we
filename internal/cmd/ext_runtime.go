@@ -103,6 +103,8 @@ type extLoadResult struct {
 	flags     map[string]*extFlagDecl
 	host      *extHost
 
+	voiceReadShortcut string
+
 	// indexRegistry holds the index providers registered by loaded extensions;
 	// it is non-nil after registerExtensionToolsFullHost returns.
 	indexRegistry *idxsvc.Registry
@@ -849,9 +851,22 @@ func registerExtensionToolsFullHost(reg *tools.Registry, workspace string, trust
 					warnings = append(warnings, "conflicting extension shortcut disabled")
 					continue
 				}
+				if m.Name == "voice" {
+					for _, item := range regResp.Shortcuts {
+						decl, _ := item.(map[string]any)
+						// Older installed voice versions only advertised a description.
+						if decl["key"] == raw && (decl["action"] == "say-read" ||
+							decl["action"] == nil && decl["description"] == "Toggle spoken answers") {
+							res.voiceReadShortcut = key
+						}
+					}
+				}
 				res.shortcuts[key] = func(parent context.Context, editor ext.ShortcutEditor) (bool, error) {
 					ctx, cancel := context.WithTimeout(parent, time.Second)
 					defer cancel()
+					if editor.Prepare == nil {
+						return handler(ctx, key)
+					}
 					id := host.sessionID()
 					editor.Recheck = func(ctx context.Context, permission string) string {
 						grant := editorGrants[permission]

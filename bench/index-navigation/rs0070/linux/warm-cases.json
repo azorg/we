@@ -1,0 +1,41 @@
+{
+  "anchors": {
+    "boot": ["init/main.c", 1000, 1212, "start_kernel", "func"],
+    "boot-prototype": ["include/linux/start_kernel.h", 11, 11, "start_kernel", "prototype"],
+    "rest": ["init/main.c", 694, 746, "rest_init", "func"],
+    "sched": ["kernel/sched/core.c", 9050, 9244, "sched_init", "func"],
+    "smp": ["kernel/sched/core.c", 8995, 9022, "sched_init_smp", "func"],
+    "pin-first": ["arch/arm/boot/dts/nxp/imx/imx53-pinfunc.h", 13, 13, "MX53_PAD_GPIO_19__KPP_COL_5", "macro"],
+    "pin-last": ["arch/arm/boot/dts/nxp/imx/imx53-pinfunc.h", 1187, 1187, "MX53_PAD_GPIO_18__SRC_SYSTEM_RST", "macro"],
+    "minimal": ["samples/rust/rust_minimal.rs", 25, 27, "RustMinimal", "struct"],
+    "minimal-init": ["samples/rust/rust_minimal.rs", 30, 48, "init", "method"],
+    "minimal-drop": ["samples/rust/rust_minimal.rs", 52, 55, "drop", "method"],
+    "nsec-us": ["rust/kernel/time.rs", 33, 34, "NSEC_PER_USEC", "const"],
+    "nsec-ms": ["rust/kernel/time.rs", 36, 37, "NSEC_PER_MSEC", "const"],
+    "nsec-s": ["rust/kernel/time.rs", 39, 40, "NSEC_PER_SEC", "const"],
+    "msecs": ["rust/kernel/time.rs", 48, 54, "msecs_to_jiffies", "func"],
+    "timeunit": ["rust/kernel/time.rs", 301, 305, "TimeUnit", "trait"]
+  },
+  "cases": [
+    {"id":"sym-c-exact","action":"sym","scope":"c-family","q":"sched_init","anchors":["sched"]},
+    {"id":"sym-c-fallback","action":"sym","scope":"c-family","q":"sched_init_sm","anchors":["smp"]},
+    {"id":"sym-rust-exact","action":"sym","scope":"rust","q":"RustMinimal","anchors":["minimal"]},
+    {"id":"sym-rust-fallback","action":"sym","scope":"rust","q":"msecs_to_jiffie","anchors":["msecs"]},
+    {"id":"sym-mixed-absent","action":"sym","scope":"mixed","q":"RS0070_FULL_ROOT_ABSENT_9b4fee107","exact":true},
+    {"id":"search-c-scheduler","action":"search","scope":"c-family","q":"sched_init","anchors":["sched","smp"],"limit":200},
+    {"id":"search-c-folded","action":"search","scope":"c-family","q":"REST_INIT","anchors":["rest"]},
+    {"id":"search-rust-const","action":"search","scope":"rust","q":"NSEC_PER_","anchors":["nsec-us","nsec-ms","nsec-s"]},
+    {"id":"search-rust-folded","action":"search","scope":"rust","q":"TIMEUNIT","anchors":["timeunit"]},
+    {"id":"search-mixed-absent","action":"search","scope":"mixed","q":"RS0070_FULL_ROOT_ABSENT_9b4fee107","exact":true},
+    {"id":"file-c-header","action":"file","scope":"c-family","q":"include/linux/start_kernel.h","anchors":["boot-prototype"]},
+    {"id":"file-c-dense-cap","action":"file","scope":"c-family","q":"arch/arm/boot/dts/nxp/imx/imx53-pinfunc.h","anchors":["pin-first"],"limit":20,"truncated":true},
+    {"id":"file-rust-outline","action":"file","scope":"rust","q":"samples/rust/rust_minimal.rs","anchors":["minimal","minimal-init","minimal-drop"]},
+    {"id":"file-rust-path-fragment","action":"file","scope":"rust","q":"rust/kernel/time.rs","anchors":["nsec-us","nsec-ms","nsec-s","msecs","timeunit"]},
+    {"id":"file-mixed-absent","action":"file","scope":"mixed","q":"missing/rs0070_nonexistent_jv74q.rs","exact":true},
+    {"id":"refs-c-rare","action":"refs","scope":"c-family","q":"void __init sched_init(void)","grep_anchor":["c-family","kernel/sched/core.c",9050]},
+    {"id":"refs-c-cap","action":"refs","scope":"c-family","q":"sched_init(","limit":20,"grep_anchor":["c-family","init/main.c",1075]},
+    {"id":"refs-rust-rare","action":"refs","scope":"rust","q":"RustMinimal","grep_anchor":["rust","samples/rust/rust_minimal.rs",25]},
+    {"id":"refs-rust-space","action":"refs","scope":"rust","q":"RustMinimal ","grep_anchor":["rust","samples/rust/rust_minimal.rs",25]},
+    {"id":"refs-mixed-absent","action":"refs","scope":"mixed","q":"RS0070_FULL_ROOT_ABSENT_9b4fee107","absent":true}
+  ]
+}

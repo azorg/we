@@ -126,7 +126,10 @@ func (r *Registry) run(ctx context.Context, req Request, showOwner bool) (Result
 	if limit > MaxLimit {
 		limit = MaxLimit
 	}
-	query := strings.TrimSpace(req.Query)
+	query := req.Query
+	if action != "refs" {
+		query = strings.TrimSpace(query)
+	}
 	filePath := strings.TrimSpace(req.Path)
 	if err := checkArgs(action, &query, filePath); err != nil {
 		return Result{Action: action}, err
@@ -181,7 +184,7 @@ func (r *Registry) run(ctx context.Context, req Request, showOwner bool) (Result
 func checkArgs(action string, query *string, filePath string) error {
 	switch action {
 	case "search", "sym", "refs":
-		if *query == "" {
+		if strings.TrimSpace(*query) == "" {
 			return fmt.Errorf("%w: idx %s requires a query", ErrInvalidArgument, action)
 		}
 	case "file":
@@ -425,20 +428,16 @@ func assembleRecords(action string, statuses []ProviderStatus, diagnostics []Dia
 		Providers:   statuses,
 		Diagnostics: diagnostics,
 	}
+	if limitTruncated {
+		merged = merged[:limit]
+	}
+	redactRecords(merged)
+	// Publish only the redacted prefix, without spare capacity.
+	res.Records = merged[:len(merged):len(merged)]
 	if structuralAct[action] && incomplete {
-		if limitTruncated {
-			res.Records = merged[:limit]
-		} else {
-			res.Records = merged
-		}
 		return res, newActionError(action, reasons, failed)
 	}
-	text := formatRecords(action, merged, limit, showOwner)
-	if limitTruncated {
-		res.Records = merged[:limit]
-	} else {
-		res.Records = merged
-	}
+	text := renderRecords(action, merged, truncated, showOwner)
 	if incomplete && len(reasons) > 0 {
 		text = appendPartials(text, reasons)
 	}

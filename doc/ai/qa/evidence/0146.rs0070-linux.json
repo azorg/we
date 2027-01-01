@@ -1,0 +1,653 @@
+{
+  "study": "RS-0070",
+  "agent": "rs0070-cont/linux-complete",
+  "recorded_utc": "2027-01-01T16:02:52.015900+00:00",
+  "corpus": "Canonical full Linux 7.3.11 root (absolute path omitted)",
+  "cold_method": "A2 and A3: pinned CLI idx build --json --root <canonical Linux root>; distinct empty stores, offline profiles, C-family + Rust, 3072 MiB quota, no OS cache flush. A1 was a Go test action, not the same interface.",
+  "sampling": "Procfs RSS summed over observed process tree (can double-count shared pages), max observed process HWM, and apparent SQLite DB + sidecar sizes. Periodic sampling can miss peaks. Sidecars can coexist with a smaller DB than the final one.",
+  "raw_local_dir": "dist/rs-0070/rs0070-cont-linux",
+  "monitor_sha256": "d2a24d1ef6821488c0fbda77fb4c0b4e2940bcc1a64f4b51a41a18df97402d90",
+  "a3_wrapper_sha256": "2df3e3bdd3736db9614e8490504c21b3e2d98f844e292bf49db87cfe2aca7a34",
+  "warm_harness_sha256": "eb0fc79618ec42a8c74f8c65c9e9365f04de2e2a8b99ffb1ae0919274f53b5e2",
+  "a2": {
+    "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+    "binary_sha256": "dd030ed625c3ea021d70485211f2e1b58d6606b36669d3c0a0d0833816fbe13e",
+    "provider_sha256": {
+      "extensions/index-c-family/manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+      "extensions/index-c-family/main.lua": "01364328cb14e18c9ed66c38735f3061f1d65eba6d7e6470c82a57ab437d0d44",
+      "extensions/index-c-family/store.lua": "7ece812008e572ed32cfce67a4c34331eddb2bd80c86c67db1b9ec40d8dabdf5",
+      "extensions/index-c-family/doc.lua": "fc5ea317e213d899df2792383375fc6170e02760c40799ccaf67d44d3a0c1c72",
+      "extensions/index-rust/manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+      "extensions/index-rust/main.lua": "a80c74ce1739e80ab55c0c85d9f0f4bbe66284aee5489525e987b6e5109ff5bd",
+      "extensions/index-rust/store.lua": "7ece812008e572ed32cfce67a4c34331eddb2bd80c86c67db1b9ec40d8dabdf5",
+      "extensions/index-rust/doc.lua": "b6eb6d212c6d0c594e4a4dd39574cb058708484c908a6f58ddfeca97ce4354b5"
+    },
+    "started_utc": "2027-01-01T14:26:28.579841+00:00",
+    "store_initially_empty": true,
+    "interval_s": 2,
+    "watchdog_s": 3600,
+    "local_launch_sha256": "30698bc41824ec93f6432ee9e23dddbfcb31be5b35278282178c675140dcac8a",
+    "exit_code": 0,
+    "duration_s": 2000.2222685810411,
+    "finished_utc": "2027-01-01T14:59:48.829012+00:00",
+    "build_complete": true,
+    "sampled_peaks": {
+      "rss_sum_kib": 1455584,
+      "sqlite_total_bytes": 1973663296,
+      "sidecars_bytes": 86529728
+    },
+    "max_observed_process_hwm_kib": 1711112,
+    "post_build": {
+      "check": {
+        "exit_code": 0,
+        "duration_s": 7.231288359966129
+      },
+      "stats": {
+        "exit_code": 0,
+        "duration_s": 5.982682657020632
+      }
+    },
+    "status": "complete/fresh",
+    "totals": {
+      "files": 64985,
+      "records": 7348207,
+      "db_bytes": 1973268480
+    },
+    "providers": {
+      "c-family": {
+        "files": 64489,
+        "records": 7335666,
+        "db_bytes": 1971335168,
+        "status": "complete",
+        "state": "fresh"
+      },
+      "rust": {
+        "files": 496,
+        "records": 12541,
+        "db_bytes": 1933312,
+        "status": "complete",
+        "state": "fresh"
+      }
+    },
+    "response_sha256": {
+      "build": "23233b64b0893825903a86ca75bd92828cae8a265e18ebb9f7f3943f9310cdbb",
+      "check": "79e492f52f7d1668e7a028126bc00c7261f7e69c478eb26b1eebcd5423fccdaa",
+      "stats": "ad1f7cc4f67b5647a70a3b562dd97485b77db59baae5b2cadbb4cc48646018ac"
+    },
+    "stderr_bytes": {
+      "build": 0,
+      "check": 0,
+      "stats": 0
+    },
+    "monitor_result_sha256": "5da73f861cc958e0f37f2a3737864eb6e1088e118f81dfc8e8228c6164673f3c",
+    "samples_sha256": "cb9fa28666bb2424464570b36185f9a25742494b601c30310c27a2a0c64e8156"
+  },
+  "a3": {
+    "revision": "015d6e84ec8d3e98dc696b354c6271129208f260",
+    "vcs_modified": true,
+    "binary_sha256": "b20472c2ff03e855714d41e163f14e459ed8374b0fcd7c941eb95b24624c2b64",
+    "tracked_go_diff_sha256": "f391190b22462cbef99807918890b6ad72540c8f3ed2f304b02d0dde6cc80824",
+    "provider_sha256": {
+      "extensions/index-c-family/manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+      "extensions/index-c-family/main.lua": "5950c82f0fad01f94ee7e5f25e4d8da3cc73aaf85abcbcf026a8b37197a4d868",
+      "extensions/index-c-family/store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492",
+      "extensions/index-c-family/doc.lua": "fc5ea317e213d899df2792383375fc6170e02760c40799ccaf67d44d3a0c1c72",
+      "extensions/index-rust/manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+      "extensions/index-rust/main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+      "extensions/index-rust/store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492",
+      "extensions/index-rust/doc.lua": "b6eb6d212c6d0c594e4a4dd39574cb058708484c908a6f58ddfeca97ce4354b5"
+    },
+    "started_utc": "2027-01-01T15:25:42.640841+00:00",
+    "store_initially_empty": true,
+    "interval_s": 2,
+    "watchdog_s": 3600,
+    "local_launch_sha256": "3d87cb361c3064cddfb9d543eaaa3e0f55aa36fe28f12baacfb162f0766074c4",
+    "status": "incomplete: C-family build deadline",
+    "pids": {
+      "monitor_pid": 2512697,
+      "build_pid": 2512698,
+      "session_id": 2512697,
+      "utc": "2027-01-01T15:25:42.668971+00:00"
+    },
+    "monitor_log": "dist/rs-0070/rs0070-cont-linux/a3-cold-final/monitor.log",
+    "cli_build": "CGO_ENABLED=0 go build -o bin/we-rs0070-final ./cmd/we",
+    "go": "go1.27.5",
+    "buildinfo_sha256": "b20d9bc31978bf8037c744b9fec34263fcec98180c2a77898f64ead090cf747b",
+    "exit_code": 1,
+    "duration_s": 1835.363294765004,
+    "finished_utc": "2027-01-01T15:56:18.032130+00:00",
+    "build_complete": false,
+    "sampled_peaks": {
+      "rss_sum_kib": 1225936,
+      "sqlite_total_bytes": 1973138944,
+      "sidecars_bytes": 30208
+    },
+    "max_observed_process_hwm_kib": 1447012,
+    "monitor_result_sha256": "9358887fdec6731b4bd6972ac4a51bd502e77a2c97a528c6e3ccccba481eb421",
+    "samples_sha256": "ecb29a6ae9bbb4cda6c918b397400e0e3f994b24704fc87f3115dc7fa24efc79",
+    "build_stdout_bytes": 0,
+    "build_stderr_bytes": 575,
+    "build_stdout_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "build_stderr_sha256": "161e35faf8010b827f9d7794f5b5000915efdf6f60da4c455809ff6dd23cc468",
+    "post_build_status": "not run: build incomplete",
+    "final_store_bytes": 1970176,
+    "failure": "C-family hit context deadline exceeded in db.query during count_rows/summary inside the publication transaction."
+  },
+  "warm_final": {
+    "started_utc": "2027-01-01T15:27:15.197251+00:00",
+    "source": "A2 idle SQLite DBs, separate inodes",
+    "check_before": {
+      "exit_code": 0,
+      "wall_s": 11.149703764996957,
+      "timeout": null,
+      "wrapper_timeout_s": 55,
+      "stdout_sha256": "79e492f52f7d1668e7a028126bc00c7261f7e69c478eb26b1eebcd5423fccdaa",
+      "stderr_bytes": 0
+    },
+    "manifest": {
+      "c-family": {
+        "eligible_paths": 64489,
+        "status_counts": {
+          "complete": 64489
+        },
+        "sha256": "099b3ef371bef26fc6464d9451741ce1ede96b6c79027888b42b913f735d5e6a"
+      },
+      "rust": {
+        "eligible_paths": 496,
+        "status_counts": {
+          "complete": 496
+        },
+        "sha256": "5ef6ccc8969729e81b6b007b6140d85503790e06d71e429b554733f86a164bae"
+      }
+    },
+    "cases": [
+      {
+        "case": "rust-rare",
+        "literal": "RustMinimal",
+        "providers": [
+          "rust"
+        ],
+        "limit": 200,
+        "status": "complete",
+        "oracle_lines": 5,
+        "returned_lines": 5,
+        "returned_anchors": [
+          "samples/rust/rust_minimal.rs:8",
+          "samples/rust/rust_minimal.rs:25",
+          "samples/rust/rust_minimal.rs:29",
+          "samples/rust/rust_minimal.rs:47",
+          "samples/rust/rust_minimal.rs:51"
+        ],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 0,
+          "wall_s": 0.5014389230054803,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "05b1fae30c56e52014b9611a03130b8b5b8e18e578ed961bbbc3020e167bb314",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.010423970001284033,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "rust-absent",
+        "literal": "RS0070_FULL_ROOT_ABSENT_9b4fee107",
+        "providers": [
+          "rust"
+        ],
+        "limit": 200,
+        "status": "complete",
+        "oracle_lines": 0,
+        "returned_lines": 0,
+        "returned_anchors": [],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 1,
+          "wall_s": 0.49913457804359496,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "5fdb78c8c32bc4df9e1b58473a8c35c316b0aa2b0de0275b0985c9445f9c2426",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.008244360971730202,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "rust-exact-trailing-space",
+        "literal": "RustMinimal ",
+        "providers": [
+          "rust"
+        ],
+        "limit": 200,
+        "status": "complete",
+        "oracle_lines": 4,
+        "returned_lines": 4,
+        "returned_anchors": [
+          "samples/rust/rust_minimal.rs:25",
+          "samples/rust/rust_minimal.rs:29",
+          "samples/rust/rust_minimal.rs:47",
+          "samples/rust/rust_minimal.rs:51"
+        ],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 0,
+          "wall_s": 0.5021699309581891,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "12436137acf6639b7b328dae438833825d9d6d68b1b252c8f9dfc001ee695798",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.012391208030749112,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "c-exact-capped",
+        "literal": "sched_init(",
+        "providers": [
+          "c-family"
+        ],
+        "limit": 20,
+        "status": "complete",
+        "oracle_lines": 108,
+        "returned_lines": 20,
+        "returned_anchors": null,
+        "expected_visible_lines_equal": true,
+        "expected_truncated": true,
+        "truncated": true,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 0,
+          "wall_s": 10.080637676990591,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "90374e54b3c854aa315404e5466e82b12058d0931d5487e07628b1ac54196d4e",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 1.2340937542030588,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "c-rare",
+        "literal": "void __init sched_init(void)",
+        "providers": [
+          "c-family"
+        ],
+        "limit": 200,
+        "status": "partial",
+        "oracle_lines": 1,
+        "returned_lines": 0,
+        "returned_anchors": [],
+        "expected_visible_lines_equal": false,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "timeout",
+        "cli": {
+          "exit_code": 1,
+          "wall_s": 30.02892122103367,
+          "timeout": "provider",
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "86cec3ee9e09fe1fe5290f4058f55e050d2d82c306c8aa6dc3ba70adc36bc6f8",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 1.8696520210942253,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "both-absent",
+        "literal": "RS0070_FULL_ROOT_ABSENT_9b4fee107",
+        "providers": [
+          "c-family",
+          "rust"
+        ],
+        "limit": 200,
+        "status": "partial",
+        "oracle_lines": 0,
+        "returned_lines": 0,
+        "returned_anchors": [],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "timeout",
+        "cli": {
+          "exit_code": 1,
+          "wall_s": 30.033177083998453,
+          "timeout": "provider",
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "b1899448d90bc8bfe2222d311aba9fa6e92e8bdd82196e2db0981b1f5f9015da",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 1.152207964914851,
+          "timeout_per_batch_s": 120
+        }
+      }
+    ],
+    "check_after": {
+      "exit_code": 0,
+      "wall_s": 5.691926261992194,
+      "timeout": null,
+      "wrapper_timeout_s": 55,
+      "stdout_sha256": "79e492f52f7d1668e7a028126bc00c7261f7e69c478eb26b1eebcd5423fccdaa",
+      "stderr_bytes": 0
+    },
+    "source_store_unchanged": true,
+    "copy_check_unchanged": true,
+    "finished_utc": "2027-01-01T15:28:40.294254+00:00",
+    "status": "finished",
+    "results_sha256": "eee78e73def358b12e16c61f32299a81beb3e6b1022ecea661311bce2c7537f1",
+    "binary_sha256": "b20472c2ff03e855714d41e163f14e459ed8374b0fcd7c941eb95b24624c2b64",
+    "provider_sha256_from": "A3 pinned provider bundle",
+    "scope": "Final CLI on full root, against GNU grep -I -H -F -n -Z on all non-skipped paths in the copied A2 provider manifests. This does not test independent discovery.",
+    "timing": "One serial CLI run per probe, concurrent with A3. Grep times sum subprocesses, excluding manifest extraction. No cache flush.",
+    "default_provider_timeout_s": 30,
+    "wrapper_timeout_s": 55,
+    "oracle": "Compare (provider, path, line) and expected truncation. Check response status, not exit code alone; successful zero-hit refs also exit 1."
+  },
+  "limit": "This compares observed builds and focused warm refs. A3 pins the dirty worktree at launch, not any later fixes. One serial follow-up does not establish general idle performance, full-tree update behavior, or closure of the index defects.",
+  "warm_idle": {
+    "started_utc": "2027-01-01T16:00:38.414310+00:00",
+    "source": "A2 idle SQLite DBs, separate inodes",
+    "check_before": {
+      "exit_code": 0,
+      "wall_s": 7.459107013011817,
+      "timeout": null,
+      "wrapper_timeout_s": 55,
+      "stdout_sha256": "79e492f52f7d1668e7a028126bc00c7261f7e69c478eb26b1eebcd5423fccdaa",
+      "stderr_bytes": 0
+    },
+    "manifest": {
+      "c-family": {
+        "eligible_paths": 64489,
+        "status_counts": {
+          "complete": 64489
+        },
+        "sha256": "099b3ef371bef26fc6464d9451741ce1ede96b6c79027888b42b913f735d5e6a"
+      },
+      "rust": {
+        "eligible_paths": 496,
+        "status_counts": {
+          "complete": 496
+        },
+        "sha256": "5ef6ccc8969729e81b6b007b6140d85503790e06d71e429b554733f86a164bae"
+      }
+    },
+    "cases": [
+      {
+        "case": "rust-rare",
+        "literal": "RustMinimal",
+        "providers": [
+          "rust"
+        ],
+        "limit": 200,
+        "status": "complete",
+        "partial": null,
+        "stale": null,
+        "oracle_lines": 5,
+        "returned_lines": 5,
+        "returned_anchors": [
+          "samples/rust/rust_minimal.rs:8",
+          "samples/rust/rust_minimal.rs:25",
+          "samples/rust/rust_minimal.rs:29",
+          "samples/rust/rust_minimal.rs:47",
+          "samples/rust/rust_minimal.rs:51"
+        ],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 0,
+          "wall_s": 0.44786303798900917,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "05b1fae30c56e52014b9611a03130b8b5b8e18e578ed961bbbc3020e167bb314",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.009399774018675089,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "rust-absent",
+        "literal": "RS0070_FULL_ROOT_ABSENT_9b4fee107",
+        "providers": [
+          "rust"
+        ],
+        "limit": 200,
+        "status": "complete",
+        "partial": null,
+        "stale": null,
+        "oracle_lines": 0,
+        "returned_lines": 0,
+        "returned_anchors": [],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 1,
+          "wall_s": 0.4590271170018241,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "5fdb78c8c32bc4df9e1b58473a8c35c316b0aa2b0de0275b0985c9445f9c2426",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.008155870018526912,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "rust-exact-trailing-space",
+        "literal": "RustMinimal ",
+        "providers": [
+          "rust"
+        ],
+        "limit": 200,
+        "status": "complete",
+        "partial": null,
+        "stale": null,
+        "oracle_lines": 4,
+        "returned_lines": 4,
+        "returned_anchors": [
+          "samples/rust/rust_minimal.rs:25",
+          "samples/rust/rust_minimal.rs:29",
+          "samples/rust/rust_minimal.rs:47",
+          "samples/rust/rust_minimal.rs:51"
+        ],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 0,
+          "wall_s": 0.48312192503362894,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "12436137acf6639b7b328dae438833825d9d6d68b1b252c8f9dfc001ee695798",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.011657277995254844,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "c-exact-capped",
+        "literal": "sched_init(",
+        "providers": [
+          "c-family"
+        ],
+        "limit": 20,
+        "status": "complete",
+        "partial": null,
+        "stale": null,
+        "oracle_lines": 108,
+        "returned_lines": 20,
+        "returned_anchors": null,
+        "expected_visible_lines_equal": true,
+        "expected_truncated": true,
+        "truncated": true,
+        "outcome": "match",
+        "cli": {
+          "exit_code": 0,
+          "wall_s": 6.115630409971345,
+          "timeout": null,
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "90374e54b3c854aa315404e5466e82b12058d0931d5487e07628b1ac54196d4e",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 1.094316631089896,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "c-rare",
+        "literal": "void __init sched_init(void)",
+        "providers": [
+          "c-family"
+        ],
+        "limit": 200,
+        "status": "partial",
+        "partial": null,
+        "stale": null,
+        "oracle_lines": 1,
+        "returned_lines": 0,
+        "returned_anchors": [],
+        "expected_visible_lines_equal": false,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "timeout",
+        "cli": {
+          "exit_code": 1,
+          "wall_s": 30.025179534975905,
+          "timeout": "provider",
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "8a7efe98a0c916318341c6e4e21ce8887a5172014017a36df0430f4d1159072e",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 1.0031669358722866,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "c-absent",
+        "literal": "RS0070_FULL_ROOT_ABSENT_9b4fee107",
+        "providers": [
+          "c-family"
+        ],
+        "limit": 200,
+        "status": "partial",
+        "partial": null,
+        "stale": null,
+        "oracle_lines": 0,
+        "returned_lines": 0,
+        "returned_anchors": [],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "timeout",
+        "cli": {
+          "exit_code": 1,
+          "wall_s": 30.025867493997794,
+          "timeout": "provider",
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "b1899448d90bc8bfe2222d311aba9fa6e92e8bdd82196e2db0981b1f5f9015da",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.9676893100258894,
+          "timeout_per_batch_s": 120
+        }
+      },
+      {
+        "case": "both-absent",
+        "literal": "RS0070_FULL_ROOT_ABSENT_9b4fee107",
+        "providers": [
+          "c-family",
+          "rust"
+        ],
+        "limit": 200,
+        "status": "partial",
+        "partial": null,
+        "stale": null,
+        "oracle_lines": 0,
+        "returned_lines": 0,
+        "returned_anchors": [],
+        "expected_visible_lines_equal": true,
+        "expected_truncated": false,
+        "truncated": false,
+        "outcome": "timeout",
+        "cli": {
+          "exit_code": 1,
+          "wall_s": 30.02344402798917,
+          "timeout": "provider",
+          "wrapper_timeout_s": 55,
+          "stdout_sha256": "b06398ee63f5602d3e341c0652af64081abf8fc74dcbce5f2acf498af2ecf803",
+          "stderr_bytes": 0
+        },
+        "grep": {
+          "wall_s_summed": 0.9711997758131474,
+          "timeout_per_batch_s": 120
+        }
+      }
+    ],
+    "check_after": {
+      "exit_code": 0,
+      "wall_s": 5.258214856963605,
+      "timeout": null,
+      "wrapper_timeout_s": 55,
+      "stdout_sha256": "79e492f52f7d1668e7a028126bc00c7261f7e69c478eb26b1eebcd5423fccdaa",
+      "stderr_bytes": 0
+    },
+    "source_store_unchanged": true,
+    "copy_store_content_unchanged": true,
+    "copy_ctime_changed": {
+      "c-family": true,
+      "rust": true
+    },
+    "copy_check_unchanged": true,
+    "separate_inodes": true,
+    "db_sha256": {
+      "c-family": "dcf30f6a827a7536a94999416ea5cf87c1a7008ee4058a81199f2c980872be0b",
+      "rust": "4290e76870ece164e338ae352d9e54ad0cbc1f2cd580df12298f0c6bee60609d"
+    },
+    "finished_utc": "2027-01-01T16:02:31.429139+00:00",
+    "status": "finished",
+    "raw_local_dir": "dist/rs-0070/rs0070-cont-linux/a2-warm-idle-verified-copy",
+    "prior_serial_attempt": "a2-warm-idle-copy: identical outcomes, but final integrity assertion incorrectly required stable ctime on the private copy.",
+    "results_sha256": "630102021ed5d95bea1750eb19d2d571a62dbba145eaeb3b45e978f1e99b5f16",
+    "harness_sha256": "e81be7d926f9d3444af6a15e01d3e264366d97c4080535456c2c785dba27d18c",
+    "binary_sha256": "b20472c2ff03e855714d41e163f14e459ed8374b0fcd7c941eb95b24624c2b64",
+    "provider_sha256_from": "A3 pinned provider bundle",
+    "scope": "Final CLI on full root, against GNU grep -I -H -F -n -Z on all non-skipped paths in the copied A2 provider manifests. This does not test independent discovery.",
+    "oracle": "Compare (provider, path, line) and expected truncation. Check response status, not exit code alone; successful zero-hit refs also exit 1.",
+    "default_provider_timeout_s": 30,
+    "wrapper_timeout_s": 55,
+    "timing": "After A3, one serial GNU grep oracle and CLI run per probe; no concurrent benchmark or cache flush. Grep times sum subprocesses, excluding manifest extraction. Host not otherwise controlled.",
+    "integrity": "Private copy with separate inodes. SHA-256, size, mtime and inode stable for each copy and source database; source ctime stable and copy ctime reported separately. No journal/WAL/SHM sidecars before or after. Before/after CLI check equal."
+  }
+}

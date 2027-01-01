@@ -1,0 +1,73 @@
+{
+  "date_utc": "2027-01-01",
+  "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+  "binary": "we 0.0.2+4512bd5",
+  "binary_sha256": "dd030ed625c3ea021d70485211f2e1b58d6606b36669d3c0a0d0833816fbe13e",
+  "root": "canonical Linux 7.3.11 (absolute path omitted)",
+  "a1_log": "dist/rs-0070/a1/canonical.txt",
+  "a1_log_sha256": "7e6e97c56885d3552c1195f1eb7419f42af3c3293c86693645a805e083af0e94",
+  "raw_artifacts": "dist/rs-0070/linux/warm-final/",
+  "harness": "bench/index-navigation/rs0070/linux/full-warm.sh",
+  "harness_sha256": "871c923245f031aa0befaa4c393b93c3f52f38fbffe940f6b71d78b161238e47",
+  "timed_json_sha256": "f53b2d858f8a74b0391b43d7dc9a99da247dd352dfa07439a7dce11f210af290",
+  "method": "full-warm.sh --confirmed-a1-idle CANONICAL_LINUX_ROOT dist/rs-0070/a1/store dist/rs-0070/linux/warm-final; offline CLI, isolated home, agent and two copied SQLite databases; same canonical root for all probes. The three script-installed provider files per provider matched A1 byte-for-byte. No edits to the root or A1. Repeats are serial CLI process wall times, with no OS-cache flush. No active cold run reported.",
+  "quota_mib": 3072,
+  "harness_wall_s_including_copy": 21.166,
+  "all_cli_exit_codes": 0,
+  "all_cli_stderr_bytes": 0,
+  "check_and_stats": {
+    "runs_each": 3,
+    "check_repeat_ms": [4791.702, 4888.793],
+    "stats_repeat_ms": [4924.355, 4919.689],
+    "identical_json_per_action": true,
+    "contract_version": 1,
+    "stale": false,
+    "partial": false,
+    "files": 64985, "records": 7348207, "db_bytes": 1973268480,
+    "providers": {
+      "c-family": {"status": "complete", "state": "fresh", "files": 64489, "records": 7335666, "db_bytes": 1971335168},
+      "rust": {"status": "complete", "state": "fresh", "files": 496, "records": 12541, "db_bytes": 1933312}
+    }
+  },
+  "symbols": [
+    {
+      "query": "sym sched_init --provider c-family --limit 20", "runs": 3,
+      "repeat_ms": [4915.495, 5195.777], "identical_json": true,
+      "json_sha256": "c820f0ce920b3f3d897aa28bdb6e655c54cc8b5110b1768ce36983d1fdc50ce1",
+      "status": "complete", "truncated": false,
+      "source_verified_records": [
+        {"path": "include/linux/sched/init.h", "start": 9, "end": 9, "kind": "prototype", "source_anchor": "extern void sched_init(void);", "source_sha256": "10ad88ce6d232f2e3f753ef9c5b52457924055631ceae26b6e9f225c2929898a"},
+        {"path": "kernel/sched/core.c", "start": 9050, "end": 9244, "kind": "func", "source_anchor": "void __init sched_init(void) at 9050, opening brace at 9051, closing brace at 9244", "source_sha256": "31659bdcad594abf14703e2b3bf9d48083af783acb15522a764e490439414604"}
+      ]
+    },
+    {
+      "query": "sym RustMinimal --provider rust --limit 20", "runs": 2,
+      "repeat_ms": [164.731, 164.501], "identical_json": true,
+      "json_sha256": "1dee8d01a9b61b48185492688a75a5c3689092298cd74111d8c8f9e82a53fe5e",
+      "status": "complete", "truncated": false,
+      "source_verified_records": [
+        {"path": "samples/rust/rust_minimal.rs", "start": 25, "end": 27, "kind": "struct", "source_anchor": "struct RustMinimal opens at 25 and closes at 27", "source_sha256": "d3dbcabad7ba6453e3977e72642b317b4d8b4546bb2d43a9cd3c88b069daee90"}
+      ]
+    }
+  ],
+  "historical_probes": [
+    {
+      "query": "file samples/rust/rust_minimal.rs --provider rust --limit 20",
+      "status": "complete", "truncated": false, "records": 3,
+      "source_verified_ranges": ["RustMinimal:25-27", "RustMinimal.init:30-48", "RustMinimal.drop:52-55"]
+    },
+    {
+      "query": "refs 'sched_init(' --provider c-family --limit 20", "wall_ms": 6205.079,
+      "status": "complete", "truncated": false, "records": 20,
+      "source_verified_returned_lines": 20, "source_matches_lower_bound": 21,
+      "omitted_source_anchor": "init/main.c:1075",
+      "finding": "False-negative truncation flag at the cap (BUG-0211). All 20 returned lines contain the literal, as does a distinct omitted line."
+    },
+    {
+      "query": "search NSEC_PER_ --provider rust --limit 20", "wall_ms": 167.968,
+      "status": "complete", "truncated": false, "records": 5,
+      "source_verified_ranges": {"rust/kernel/time.rs": ["NSEC_PER_USEC:33-34", "NSEC_PER_MSEC:36-37", "NSEC_PER_SEC:39-40"], "drivers/pwm/pwm_th1520.rs": ["NSEC_PER_SEC_U64:69", "NSEC_PER_SEC_U64:75"]}
+    }
+  ],
+  "scope": "Full-root warm smoke with focused source checks, not a full-root grep oracle, a repeated cold series, or a full-root update test."
+}

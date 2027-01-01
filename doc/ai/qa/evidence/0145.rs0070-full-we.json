@@ -1,0 +1,382 @@
+{
+  "source": "dist/rs-0070/full-we/summary.json",
+  "source_sha256": "e3f97e7022fe43cde64898af64f306eaf7d6507e32c0dc0fd7f9f99b8c7ab74d",
+  "revision": "4512bd5827ddc3cf5e2d92123664dbbaa0ad9ffd",
+  "root": ".",
+  "binary_sha256": "dd030ed625c3ea021d70485211f2e1b58d6606b36669d3c0a0d0833816fbe13e",
+  "started_utc": "2027-01-01T13:57:07.220937+00:00",
+  "terms": [
+    "idxsvc",
+    "Provider",
+    "RegisterTool",
+    "config.Load",
+    "index",
+    "ReadFile",
+    "workspace",
+    "provider",
+    "registry",
+    "TestExtIndex",
+    "sym",
+    "refs",
+    "grep",
+    "find",
+    "docs",
+    "manual",
+    "ERROR",
+    "Context",
+    "Parse",
+    "journal"
+  ],
+  "quota_mib": 3072,
+  "timing": "Individual CLI process wall times, concurrent full-Linux run; OS cache not flushed.",
+  "profiles": {
+    "go-lua-docs": {
+      "providers": {
+        "go": {
+          "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+          "main.lua": "e10dce0b024903800908da45d3bafe8f4bd65baabf11f69b7234715e4a465189",
+          "store.lua": "559b1463f17c2610e168a4800ff47ad1762e122e739ed96aa1cc2d159abd3af1"
+        },
+        "lua": {
+          "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+          "main.lua": "af9456b2d5b73249359dfc4effd1ba768e2642126f59f63e1491ccc77d463fa0",
+          "store.lua": "7ece812008e572ed32cfce67a4c34331eddb2bd80c86c67db1b9ec40d8dabdf5"
+        },
+        "docs": {
+          "manifest.yaml": "c62e2ee622acc3b61a0a8235e269e5b3d135f734895337a3520b03865b4875fd",
+          "main.lua": "8c62ffefa26507dcf9d19f4f6351d064d3fd1eb61bd5c9df838f1248317ed0a4",
+          "store.lua": "cf81c8dc0c6182ee0e5d6d853d045b471362de48219ed7b651310f640c5cf496"
+        }
+      },
+      "store": "go-lua-docs/store",
+      "search_latency_ms": {
+        "n": 20,
+        "min": 120.8231,
+        "median": 127.159583,
+        "p95": 145.140635,
+        "max": 151.723197
+      },
+      "search_exit_codes": [
+        0,
+        0,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "persisted": {
+        "bytes": 5644288,
+        "files": [
+          {
+            "path": "docs.sqlite",
+            "bytes": 3510272,
+            "sha256": "ac9e45d4002b1241531930e3ca4d8ab423bcaee2bca2219ebf022f960d72ff43"
+          },
+          {
+            "path": "go.sqlite",
+            "bytes": 1871872,
+            "sha256": "bc58e433860a932b07a44407f23fa7ba272e0144d1595232126f808cfa9426b4"
+          },
+          {
+            "path": "lua.sqlite",
+            "bytes": 262144,
+            "sha256": "46440d82be891e26d600f701a8ee260a046efc1b132310a4b61f12310d84756b"
+          }
+        ]
+      }
+    },
+    "go-lua-only": {
+      "providers": {
+        "go": {
+          "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+          "main.lua": "e10dce0b024903800908da45d3bafe8f4bd65baabf11f69b7234715e4a465189",
+          "store.lua": "559b1463f17c2610e168a4800ff47ad1762e122e739ed96aa1cc2d159abd3af1"
+        },
+        "lua": {
+          "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+          "main.lua": "af9456b2d5b73249359dfc4effd1ba768e2642126f59f63e1491ccc77d463fa0",
+          "store.lua": "7ece812008e572ed32cfce67a4c34331eddb2bd80c86c67db1b9ec40d8dabdf5"
+        }
+      },
+      "store": "go-lua-only/store",
+      "persisted_after_build": {
+        "bytes": 2134016,
+        "files": [
+          {
+            "path": "go.sqlite",
+            "bytes": 1871872,
+            "sha256": "bc58e433860a932b07a44407f23fa7ba272e0144d1595232126f808cfa9426b4"
+          },
+          {
+            "path": "lua.sqlite",
+            "bytes": 262144,
+            "sha256": "46440d82be891e26d600f701a8ee260a046efc1b132310a4b61f12310d84756b"
+          }
+        ]
+      },
+      "persisted": {
+        "bytes": 2134016,
+        "files": [
+          {
+            "path": "go.sqlite",
+            "bytes": 1871872,
+            "sha256": "bc58e433860a932b07a44407f23fa7ba272e0144d1595232126f808cfa9426b4"
+          },
+          {
+            "path": "lua.sqlite",
+            "bytes": 262144,
+            "sha256": "46440d82be891e26d600f701a8ee260a046efc1b132310a4b61f12310d84756b"
+          }
+        ]
+      }
+    }
+  },
+  "assertions": {
+    "qa-20-complete-searches": true,
+    "check-1": true,
+    "outline-go-small-1": true,
+    "outline-go-medium-1": true,
+    "outline-lua-medium-1": true,
+    "outline-lua-large-1": true,
+    "sym-go-1": true,
+    "sym-outline-go-1": true,
+    "sym-lua-1": true,
+    "sym-outline-lua-1": true,
+    "check-2": true,
+    "outline-go-small-2": true,
+    "outline-go-medium-2": true,
+    "outline-lua-medium-2": true,
+    "outline-lua-large-2": true,
+    "sym-go-2": true,
+    "sym-outline-go-2": true,
+    "sym-lua-2": true,
+    "sym-outline-lua-2": true,
+    "check-3": true,
+    "outline-go-small-3": true,
+    "outline-go-medium-3": true,
+    "outline-lua-medium-3": true,
+    "outline-lua-large-3": true,
+    "sym-go-3": true,
+    "sym-outline-go-3": true,
+    "sym-lua-3": true,
+    "sym-outline-lua-3": true,
+    "check-4": true,
+    "outline-go-small-4": true,
+    "outline-go-medium-4": true,
+    "outline-lua-medium-4": true,
+    "outline-lua-large-4": true,
+    "sym-go-4": true,
+    "sym-outline-go-4": true,
+    "sym-lua-4": true,
+    "sym-outline-lua-4": true,
+    "check-5": true,
+    "outline-go-small-5": true,
+    "outline-go-medium-5": true,
+    "outline-lua-medium-5": true,
+    "outline-lua-large-5": true,
+    "sym-go-5": true,
+    "sym-outline-go-5": true,
+    "sym-lua-5": true,
+    "sym-outline-lua-5": true,
+    "sym-outline-member-go-small-FormatUint": true,
+    "sym-outline-member-go-small-Format": true,
+    "sym-outline-member-go-medium-Normalize": true,
+    "sym-outline-member-go-medium-Resolve": true,
+    "sym-outline-member-go-medium-T": true,
+    "sym-outline-member-go-medium-Catalog": true,
+    "sym-outline-member-go-medium-Keys": true,
+    "sym-outline-member-lua-medium-trim_text": true,
+    "sym-outline-member-lua-medium-join_list": true,
+    "sym-outline-member-lua-medium-record_event": true,
+    "sym-outline-member-lua-medium-run_probe": true,
+    "sym-outline-member-lua-medium-register": true,
+    "sym-outline-member-lua-medium-invoke": true,
+    "sym-outline-member-lua-medium-event": true,
+    "sym-outline-member-lua-medium-shutdown": true,
+    "sym-outline-member-lua-large-trim_text": true,
+    "sym-outline-member-lua-large-utf8_decode": true,
+    "sym-outline-member-lua-large-clean_text": true,
+    "sym-outline-member-lua-large-cut_utf8_bytes": true,
+    "sym-outline-member-lua-large-cut_chars": true,
+    "sym-outline-member-lua-large-char_count": true,
+    "sym-outline-member-lua-large-read_setting": true,
+    "sym-outline-member-lua-large-effective_settings": true,
+    "sym-outline-member-lua-large-read_rules": true,
+    "sym-outline-member-lua-large-build_append": true,
+    "sym-outline-member-lua-large-rules_status": true,
+    "sym-outline-member-lua-large-rules_show": true,
+    "sym-outline-member-lua-large-rules_command": true,
+    "sym-outline-member-lua-large-request_append": true,
+    "sym-outline-member-lua-large-register": true,
+    "sym-outline-member-lua-large-invoke": true
+  },
+  "owner_matches": {
+    "sym-go-1": {
+      "returned": 41,
+      "same_name": 41,
+      "same_name_same_owner": 1,
+      "selected": [
+        [
+          "internal/idxsvc/execute.go",
+          105,
+          107,
+          "Run",
+          "Registry"
+        ]
+      ]
+    },
+    "sym-lua-1": {
+      "returned": 10,
+      "same_name": 10,
+      "same_name_same_owner": 10,
+      "selected": [
+        [
+          "extensions/index-lua/store.lua",
+          225,
+          229,
+          "search_records",
+          "M"
+        ]
+      ]
+    },
+    "sym-go-2": {
+      "returned": 41,
+      "same_name": 41,
+      "same_name_same_owner": 1,
+      "selected": [
+        [
+          "internal/idxsvc/execute.go",
+          105,
+          107,
+          "Run",
+          "Registry"
+        ]
+      ]
+    },
+    "sym-lua-2": {
+      "returned": 10,
+      "same_name": 10,
+      "same_name_same_owner": 10,
+      "selected": [
+        [
+          "extensions/index-lua/store.lua",
+          225,
+          229,
+          "search_records",
+          "M"
+        ]
+      ]
+    },
+    "sym-go-3": {
+      "returned": 41,
+      "same_name": 41,
+      "same_name_same_owner": 1,
+      "selected": [
+        [
+          "internal/idxsvc/execute.go",
+          105,
+          107,
+          "Run",
+          "Registry"
+        ]
+      ]
+    },
+    "sym-lua-3": {
+      "returned": 10,
+      "same_name": 10,
+      "same_name_same_owner": 10,
+      "selected": [
+        [
+          "extensions/index-lua/store.lua",
+          225,
+          229,
+          "search_records",
+          "M"
+        ]
+      ]
+    },
+    "sym-go-4": {
+      "returned": 41,
+      "same_name": 41,
+      "same_name_same_owner": 1,
+      "selected": [
+        [
+          "internal/idxsvc/execute.go",
+          105,
+          107,
+          "Run",
+          "Registry"
+        ]
+      ]
+    },
+    "sym-lua-4": {
+      "returned": 10,
+      "same_name": 10,
+      "same_name_same_owner": 10,
+      "selected": [
+        [
+          "extensions/index-lua/store.lua",
+          225,
+          229,
+          "search_records",
+          "M"
+        ]
+      ]
+    },
+    "sym-go-5": {
+      "returned": 41,
+      "same_name": 41,
+      "same_name_same_owner": 1,
+      "selected": [
+        [
+          "internal/idxsvc/execute.go",
+          105,
+          107,
+          "Run",
+          "Registry"
+        ]
+      ]
+    },
+    "sym-lua-5": {
+      "returned": 10,
+      "same_name": 10,
+      "same_name_same_owner": 10,
+      "selected": [
+        [
+          "extensions/index-lua/store.lua",
+          225,
+          229,
+          "search_records",
+          "M"
+        ]
+      ]
+    }
+  },
+  "qualified": {
+    "go": {
+      "rc": 1,
+      "hits": 0
+    },
+    "lua": {
+      "rc": 1,
+      "hits": 0
+    }
+  },
+  "tracked_diff_unchanged_excluding_coord_status": true,
+  "go_lua_tree_clean": true,
+  "finished_utc": "2027-01-01T13:57:33.486614+00:00"
+}

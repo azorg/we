@@ -64,19 +64,15 @@ func handleIndexTool(ctx context.Context, idxReg *idxsvc.Registry, raw json.RawM
 	if err != nil {
 		return tools.Result{Output: err.Error(), IsError: true}, nil
 	}
-	query := strings.TrimSpace(in.Query)
-	switch action {
-	case "search", "sym", "refs":
-		if query == "" {
-			query = firstNonEmptyValue(in.Name, in.Path)
-		}
-	case "file":
-		if query == "" {
-			query = firstNonEmptyValue(in.Path, in.Name)
-		}
-	case "map", "docs":
-		if query == "" {
-			query = firstNonEmptyValue(in.Filter, in.Name, in.Path)
+	query := in.Query
+	if strings.TrimSpace(query) == "" {
+		switch action {
+		case "search", "sym", "refs":
+			query = firstNonBlankValue(in.Name, in.Path)
+		case "file":
+			query = firstNonBlankValue(in.Path, in.Name)
+		case "map", "docs":
+			query = firstNonBlankValue(in.Filter, in.Name, in.Path)
 		}
 	}
 	limit := in.Limit
@@ -116,11 +112,11 @@ func normalizeIndexAction(action string) (string, error) {
 	return "", fmt.Errorf("unknown idx action %q (search|sym|refs|file|map|docs|stats)", idxsvc.RedactText(action))
 }
 
-// firstNonEmptyValue returns the first non-empty trimmed value.
-func firstNonEmptyValue(values ...string) string {
+// firstNonBlankValue selects a non-blank string without changing its literal value.
+func firstNonBlankValue(values ...string) string {
 	for _, v := range values {
 		if strings.TrimSpace(v) != "" {
-			return strings.TrimSpace(v)
+			return v
 		}
 	}
 	return ""

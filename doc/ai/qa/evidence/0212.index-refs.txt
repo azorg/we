@@ -1,0 +1,20 @@
+BUG-0212 — compact extract of existing literal refs regressions and Linux probe
+Base: 015d6e84ec8d3e98dc696b354c6271129208f260; candidate: uncommitted working tree.
+SHA-256 refers to original bytes, not this extract.
+
+$ go test ./internal/idxsvc ./internal/cmd -run 'RefsPreservesLiteralWhitespace$' -count=1 -v
+FAIL before: the facade and MCP provider input lost whitespace; CLI and agent tool matched bare Probe instead of variants with leading/trailing whitespace or tabs (including a CLI false positive instead of rc=1).
+PASS after: TestRunRefsPreservesLiteralWhitespace, TestMCPRefsPreservesLiteralWhitespace, TestIdxCLIRefsPreservesLiteralWhitespace, TestIdxToolRefsPreservesLiteralWhitespace. The last two use a real Go provider; the first two check the literal at the provider boundary. Blank-only checks (TestRefsRejectsBlankQuery, TestIdxAdaptersRejectBlankRefsQuery) also passed in the targeted working-tree run.
+Independent review: PASS for BUG-0212, as reported in the handoff scope; separate raw review output was not located. dist snapshot captures the refs implementation before later cap edits to execute.go; the other four file hashes still match the working tree.
+
+Full Linux 7.3.11 warm store: the Rust literal with trailing space returned exactly 4/4 grep positions, complete and not truncated. Rare C and mixed absent probes still timed out; this is not a uniform recall/latency result.
+
+SHA-256
+5d166ec8a06ccb95b28ee7b310566de48614ab0a96113742dd49e4176286f393  dist/rs-0070/0212/before.log
+15fce86a0a0edc199d456f44022e8583391384f2230414bfaa2aeb5c9098c6ae  dist/rs-0070/0212/after.log
+499c73e4e7f503a3d16ce4ef6f2c6adb6a035071fbff8b107208cb0d16639879  dist/rs-0070/0212/snapshot.sha256
+993eb7f1ca84b4b210ab049f7c259521d2014290130db95cc3ab1cc3a390acf5  dist/rs-0070/0212/race.log
+eee78e73def358b12e16c61f32299a81beb3e6b1022ecea661311bce2c7537f1  dist/rs-0070/rs0070-cont-linux/a2-warm-final-copy/results.json
+69c07c0fadc812c49be0542e46e8b2e62eebe2450b95fd641cf512b05520d3f3  internal/idxsvc/execute.go (working tree with later cap edits)
+
+Full gate: pending on the final snapshot; the earlier refs check stopped at index-check on the outdated package map.

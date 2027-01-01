@@ -160,7 +160,7 @@ var (
 ```
 
 <a name="FormatRecords"></a>
-## func [FormatRecords](<format.go#L45-L47>)
+## func [FormatRecords](<format.go#L45-L58>)
 
 FormatRecords renders records as compact, redacted, deduplicated and
 deterministically ordered text lines. Empty input yields "no matches" and a

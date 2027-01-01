@@ -108,6 +108,9 @@ type Options struct {
 	// A handler reports whether it claimed a reserved key such as escape.
 	ExtensionShortcuts map[string]func(context.Context, ext.ShortcutEditor) (bool, error)
 
+	// VoiceReadShortcut identifies the installed voice toggle allowed during a turn.
+	VoiceReadShortcut string
+
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand
 

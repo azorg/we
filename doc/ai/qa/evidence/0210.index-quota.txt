@@ -1,0 +1,31 @@
+BUG-0210 — compact extract of existing Linux amd64 / Go 1.27.5 logs
+Base: 015d6e84ec8d3e98dc696b354c6271129208f260; candidate: uncommitted working tree.
+Raw paths below are repository-relative or names in the independent review bundle. SHA-256 refers to original bytes, not this extract.
+
+$ go test ./internal/cmd -run '^TestExtIndexQuota(PreservesPublishedSnapshot|PublicationRecoversBuilding)$' -v -count=1
+FAIL before: first-batch, later-batch and commit-reservation changed the published snapshot; legacy building recovery passed.
+PASS after: all four cases; meta/files/records survive reopening, and restoring the inputs makes check/stats fresh before another structural query.
+$ go test ./internal/idxstore -run '^TestQuotaSQLiteFullExplicitCleanup$' -count=1 -v
+FAIL before: SQLite rolled back but the host handle still rejected Begin as already active.
+PASS after: explicit rollback, commit and canceled commit permit reuse; previously committed rows survive.
+$ QUOTA_EXTENSIONS=dist/rs-0070/0210/provider/pre-tree/extensions python3 dist/rs-0070/0210/provider/sweep.py --out dist/rs-0070/0210/provider/all-original.jsonl
+$ python3 dist/rs-0070/0210/provider/sweep.py --out dist/rs-0070/0210/provider/final-fixed.jsonl
+CLI/MCP, quota 1 MiB: 80/180 before (8/18 each), 180/180 after (18/18 each): Bash, C-family, C#, docs, Go, JS/TS, Kotlin, Lua, Python, Rust.
+
+Independent late check: separate binary and clean private profile, mixed C-family/Go/Lua/Rust baseline, a Go quota failure after writes. CLI build and sym fail closed, MCP symbol reports a tool error; after each, the Go snapshot matches the ready snapshot. Restoring inputs gives fresh check/stats before the structural query; CLI and MCP then agree. late.jsonl: 17/17 assertions, zero failures. tests.log: idxstore, idxsvc, pkg/ext and cmd passed. The review input manifest verified against the working tree (23/23 files). This is not a second ten-provider sweep.
+
+SHA-256
+8137fd531100af7d6fb5d9054f9d5e6ccb6cacf2dee8e4db1e30687b196a6db1  dist/rs-0070/0210/provider/before-final.log
+86b08402cb657339d136e8ddf0a5df5ad5b4a63317b87f5d8fda7fd925eccedf  dist/rs-0070/0210/provider/after.log
+2c85bcc1332a6894e70ef3db58d6c3992ad6463c3feed0ae2a306b9007b99559  dist/rs-0070/0210/provider/after.sha256
+70e209b4757650712994ed44b41c281ad4ea6809106d52156357f247c9be4d47  dist/rs-0070/0210/provider/all-original.jsonl
+9baa1c5ef3a66a7336be3285f115ddb9790f187a70432892fe4f66440ff091b3  dist/rs-0070/0210/provider/final-fixed.jsonl
+0f04439e2a027084494a566028f0c762bf2077510abeffbb3825ae43800fe148  dist/rs-0070/0210/host/before.log
+e0919d82fbb76452a00136eca1ed1f484c64d980fe1dce9dd9ac0ebff9188703  dist/rs-0070/0210/host/after.log
+c4cc047381804665c20cd59bb916aabff6c8174c310afa5dc6ee7ce60de69053  dist/rs-0070/0210/host/host.patch
+1ca16b16917f2a52d38195e4350dfedbaf7516927b2a1dbc96862fdce7bd35b5  review:inputs.sha256
+0386c9f43f2871a0bc8a0d8187ba61c6553e867525b61b30e3e920a8728c6ba9  review:late.jsonl
+b569c7723baabe1d82f513bcf649d95f9c418b4695dc1b057d7efcff792f88e0  review:tests.log
+b7407b17cf5ea565ca2c3acb93966a156bd03167e76738dfa93d5d3fb089288e  review:we
+
+Full gate: pending on the final snapshot.

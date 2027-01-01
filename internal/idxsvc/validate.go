@@ -135,8 +135,14 @@ func parseReply(raw json.RawMessage, id string, decl Decl, action string, opts O
 	if err := decodeRecords(&rp, action, opts); err != nil {
 		return rp, err
 	}
+	// Record queries need validated raw identities for the global cap.
+	// Export retains its separate, provider-capped snapshot path.
+	prepareRecord := validateRecord
+	if action == "export" {
+		prepareRecord = sanitizeRecord
+	}
 	for i := range rp.items {
-		if err := sanitizeRecord(&rp.items[i], id, decl, rp.Status, action, opts); err != nil {
+		if err := prepareRecord(&rp.items[i], id, decl, rp.Status, action, opts); err != nil {
 			return rp, fmt.Errorf("record %d: %w", i, err)
 		}
 	}
@@ -185,8 +191,17 @@ func decodeRecords(rp *reply, action string, opts Options) error {
 	return nil
 }
 
-// sanitizeRecord validates one untrusted record and fills facade-owned fields.
+// sanitizeRecord validates and masks a record for export.
 func sanitizeRecord(r *Record, id string, decl Decl, replyStatus Status, action string, opts Options) error {
+	if err := validateRecord(r, id, decl, replyStatus, action, opts); err != nil {
+		return err
+	}
+	redactRecord(r)
+	return nil
+}
+
+// validateRecord validates one untrusted record and fills facade-owned fields.
+func validateRecord(r *Record, id string, decl Decl, replyStatus Status, action string, opts Options) error {
 	if err := validateRecordPath(r.Path); err != nil {
 		// Package map records identify a directory; the workspace root is ".".
 		if action != "map" || r.Kind != "package" || r.Path != "." {
@@ -228,16 +243,28 @@ func sanitizeRecord(r *Record, id string, decl Decl, replyStatus Status, action 
 	if r.Language == "" {
 		r.Language = languageFor(decl, r.Path)
 	}
-	r.Name = RedactText(r.Name)
-	r.Owner = RedactText(r.Owner)
-	r.Kind = RedactText(r.Kind)
-	r.Language = RedactText(r.Language)
 	warnings, err := sanitizeList(r.Warnings, opts.MaxRecordBytes)
 	if err != nil {
 		return fmt.Errorf("warnings: %w", err)
 	}
 	r.Warnings = warnings
 	return nil
+}
+
+// redactRecords masks record identities after raw merging, ordering and limits.
+func redactRecords(records []Record) {
+	for i := range records {
+		redactRecord(&records[i])
+	}
+}
+
+// redactRecord masks a record before publication.
+func redactRecord(r *Record) {
+	r.Path = RedactText(r.Path)
+	r.Name = RedactText(r.Name)
+	r.Owner = RedactText(r.Owner)
+	r.Kind = RedactText(r.Kind)
+	r.Language = RedactText(r.Language)
 }
 
 // validateRecordPath rejects unsafe, non-clean and secret-like record paths.

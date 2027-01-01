@@ -14,6 +14,10 @@ local INSERT_ROWS = 12
 ---@type integer
 local PAGE_ROWS = 5000
 
+---Page of fingerprints and file state in path order.
+---@type string
+local FILE_PAGE = "SELECT path, size, mtime, sha, language, status FROM files WHERE path > ? ORDER BY path LIMIT 5000"
+
 ---Multi-row record insert statement prefix (nine columns per row).
 ---@type string
 local RECORD_INSERT = 'INSERT INTO records(path, start, "end", line, kind, name, owner, language, status) VALUES '
@@ -70,10 +74,12 @@ function M.ensure_schema()
 end
 
 ---Read all meta keys of the private index database.
+---@param tx table|nil Existing transaction handle.
 ---@return table<string, unknown> Map of meta key to stored value.
-function M.read_meta()
+function M.read_meta(tx)
+  local db = tx or handle()
   local meta = {}
-  local rows = handle():query("SELECT key, value FROM meta", {}, 100)
+  local rows = db:query("SELECT key, value FROM meta", {}, 100)
   for _, row in ipairs(rows) do
     meta[row.key] = row.value
   end
@@ -81,21 +87,24 @@ function M.read_meta()
 end
 
 ---Count the rows of one trusted constant FROM clause.
+---@param db table Database or transaction handle.
 ---@param clause string Trusted constant FROM clause.
 ---@return integer Number of matching rows.
-local function count_rows(clause)
-  local rows = handle():query("SELECT COUNT(*) AS n FROM " .. clause, {}, 1)
+local function count_rows(db, clause)
+  local rows = db:query("SELECT COUNT(*) AS n FROM " .. clause, {}, 1)
   local value = rows[1] and rows[1].n
   return tonumber(value) or 0
 end
 
 ---Return the files, records and partial file counters of the database.
+---@param tx table|nil Existing transaction handle.
 ---@return table Counters with files, records and partial fields.
-function M.summary()
+function M.summary(tx)
+  local db = tx or handle()
   return {
-    files = count_rows("files"),
-    records = count_rows("records"),
-    partial = count_rows("files WHERE status = 'partial'"),
+    files = count_rows(db, "files"),
+    records = count_rows(db, "records"),
+    partial = count_rows(db, "files WHERE status = 'partial'"),
   }
 end
 
@@ -105,7 +114,7 @@ function M.load_files()
   local files = {}
   local last = ""
   while true do
-    local rows = handle():query("SELECT path, size, mtime, sha, language, status FROM files WHERE path > ? ORDER BY path LIMIT 5000", {last}, PAGE_ROWS)
+    local rows = handle():query(FILE_PAGE, {last}, PAGE_ROWS)
     for i, row in ipairs(rows) do
       files[row.path] = row
       if i == #rows then
@@ -128,25 +137,71 @@ function M.refs_page(last)
   return rows, #rows >= PAGE_ROWS
 end
 
----Write one meta key.
----@param key string Meta key.
----@param value string Meta value.
-function M.set_meta(key, value)
-  handle():exec(META_REPLACE, {key, value})
+---Report whether two database rows have the same keys and values.
+---@param left table Expected row.
+---@param right table|nil Current row, if it exists.
+---@return boolean True when both rows have identical fields.
+local function same_row(left, right)
+  if right == nil then
+    return false
+  end
+  for key, value in pairs(left) do
+    if right[key] ~= value then
+      return false
+    end
+  end
+  for key in pairs(right) do
+    if left[key] == nil then
+      return false
+    end
+  end
+  return true
+end
+
+---Reject a stale write plan after the transaction has acquired the writer lock.
+---@param tx table Transaction handle.
+---@param meta table Meta keys read before scanning.
+---@param files table Files rows read before scanning.
+function M.check_generation(tx, meta, files)
+  local message = "index generation changed during synchronization; retry"
+  if not same_row(meta, M.read_meta(tx)) then
+    error(message, 0)
+  end
+  local count = 0
+  for _ in pairs(files) do
+    count = count + 1
+  end
+  local last = ""
+  while true do
+    local rows = tx:query(FILE_PAGE, {last}, PAGE_ROWS)
+    for _, row in ipairs(rows) do
+      if not same_row(row, files[row.path]) then
+        error(message, 0)
+      end
+      last = row.path
+      count = count - 1
+    end
+    if #rows < PAGE_ROWS then
+      break
+    end
+  end
+  if count ~= 0 then
+    error(message, 0)
+  end
 end
 
 ---Run one explicit transaction over the private database.
 ---@param fn function Callback that receives the transaction handle.
+---@return unknown Callback result after a successful commit.
 function M.transaction(fn)
-  handle():transaction(fn)
+  return handle():transaction(fn)
 end
 
----Delete every indexed row of one generation inside one transaction.
-function M.clear_generation()
-  handle():transaction(function(tx)
-    tx:exec("DELETE FROM records", {})
-    tx:exec("DELETE FROM files", {})
-  end)
+---Delete every indexed row inside the generation transaction.
+---@param tx table Transaction handle.
+function M.clear_generation(tx)
+  tx:exec("DELETE FROM records", {})
+  tx:exec("DELETE FROM files", {})
 end
 
 ---Delete one path from the records and files tables.
@@ -204,18 +259,17 @@ function M.skip_file(tx, path, file)
   tx:exec(FILE_REPLACE, {path, file.size, file.mtime, file.sha, file.language, 0, "skipped", 0})
 end
 
----Publish a ready generation in one transaction.
+---Publish ready metadata inside the generation transaction.
+---@param tx table Transaction handle.
 ---@param counts table Counters with files, records and partial fields.
 ---@param version string Provider version stored in the meta table.
-function M.publish(counts, version)
-  handle():transaction(function(tx)
-    tx:exec(META_REPLACE, {"schema", "1"})
-    tx:exec(META_REPLACE, {"version", version})
-    tx:exec(META_REPLACE, {"files", tostring(counts.files)})
-    tx:exec(META_REPLACE, {"records", tostring(counts.records)})
-    tx:exec(META_REPLACE, {"partial", tostring(counts.partial)})
-    tx:exec(META_REPLACE, {"state", "ready"})
-  end)
+function M.publish(tx, counts, version)
+  tx:exec(META_REPLACE, {"schema", "1"})
+  tx:exec(META_REPLACE, {"version", version})
+  tx:exec(META_REPLACE, {"files", tostring(counts.files)})
+  tx:exec(META_REPLACE, {"records", tostring(counts.records)})
+  tx:exec(META_REPLACE, {"partial", tostring(counts.partial)})
+  tx:exec(META_REPLACE, {"state", "ready"})
 end
 
 ---Select records whose name contains the query, case-insensitive.
@@ -224,7 +278,7 @@ end
 ---@return table[] Dense list of record rows.
 function M.search_records(q, limit)
   return handle():query(
-    "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE instr(lower(name), lower(?)) > 0 ORDER BY path, start, id LIMIT " .. tostring(limit),
+    "SELECT DISTINCT " .. RECORD_COLUMNS .. " FROM records WHERE instr(lower(name), lower(?)) > 0 ORDER BY path, start, \"end\", line, kind, name, owner, language LIMIT " .. tostring(limit),
     {q}, limit)
 end
 
@@ -234,7 +288,7 @@ end
 ---@return table[] Dense list of record rows.
 function M.sym_exact(q, limit)
   return handle():query(
-    "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE name = ? ORDER BY path, start LIMIT " .. tostring(limit),
+    "SELECT DISTINCT " .. RECORD_COLUMNS .. " FROM records WHERE name = ? ORDER BY path, start, \"end\", line, kind, name, owner, language LIMIT " .. tostring(limit),
     {q}, limit)
 end
 
@@ -244,7 +298,7 @@ end
 ---@return table[] Dense list of record rows.
 function M.sym_contains(q, limit)
   return handle():query(
-    "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE instr(name, ?) > 0 ORDER BY path, start LIMIT " .. tostring(limit),
+    "SELECT DISTINCT " .. RECORD_COLUMNS .. " FROM records WHERE instr(name, ?) > 0 ORDER BY path, start, \"end\", line, kind, name, owner, language LIMIT " .. tostring(limit),
     {q}, limit)
 end
 
@@ -254,7 +308,7 @@ end
 ---@return table[] Dense list of record rows.
 function M.file_records(q, limit)
   return handle():query(
-    "SELECT " .. RECORD_COLUMNS .. " FROM records WHERE instr(lower(path), lower(?)) > 0 ORDER BY path, start LIMIT " .. tostring(limit),
+    "SELECT DISTINCT " .. RECORD_COLUMNS .. " FROM records WHERE instr(lower(path), lower(?)) > 0 ORDER BY path, start, \"end\", line, kind, name, owner, language LIMIT " .. tostring(limit),
     {q}, limit)
 end
 

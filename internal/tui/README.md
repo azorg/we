@@ -396,7 +396,7 @@ func VisibleWidthLine(s string) int
 ```
 
 <a name="App"></a>
-## type [App](<interface.go#L273-L276>)
+## type [App](<interface.go#L276-L279>)
 
 App is the TUI component contract.
 
@@ -581,7 +581,7 @@ func LoadKeybindings(path string) *Keybindings
 ```
 
 <a name="MinillmController"></a>
-## type [MinillmController](<interface.go#L235-L270>)
+## type [MinillmController](<interface.go#L238-L273>)
 
 MinillmController exposes the runtime we/minillm pseudo-model to the TUI.
 The host probes or starts we-minillm and registers the runtime provider in
@@ -627,7 +627,7 @@ type MinillmController interface {
 ```
 
 <a name="MinillmModel"></a>
-## type [MinillmModel](<interface.go#L218-L230>)
+## type [MinillmModel](<interface.go#L221-L233>)
 
 MinillmModel describes one downloadable we-minillm model for the TUI offer.
 
@@ -661,7 +661,7 @@ type ModelState interface {
 ```
 
 <a name="Options"></a>
-## type [Options](<interface.go#L69-L215>)
+## type [Options](<interface.go#L69-L218>)
 
 Options configures one TUI session.
 
@@ -707,6 +707,9 @@ type Options struct {
 	// ExtensionShortcuts maps normalized editor chords to interactive handlers.
 	// A handler reports whether it claimed a reserved key such as escape.
 	ExtensionShortcuts map[string]func(context.Context, ext.ShortcutEditor) (bool, error)
+
+	// VoiceReadShortcut identifies the installed voice toggle allowed during a turn.
+	VoiceReadShortcut string
 
 	// ExtensionCommands are dynamic slash commands advertised by extensions.
 	ExtensionCommands []ExtensionCommand

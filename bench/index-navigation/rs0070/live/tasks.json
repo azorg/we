@@ -1,0 +1,6 @@
+[
+  {"id":"go","order":"ABC","corpus":"we-go","prompt":"Which production Go function renders inline math while leaving unsupported or over-wide formulas in their original form? Cite the function declaration.","symbol":"RenderInlineMath","provider":"go","checks":[["pkg/markdown/math.go",241,241,"func RenderInlineMath("]]},
+  {"id":"lua","order":"BCA","corpus":"we-lua","prompt":"Which function in the beep extension constructs the paplay volume argument and clamps the value? Cite its declaration.","symbol":"volume_arg","provider":"lua","checks":[["extensions/beep/main.lua",226,226,"local function volume_arg("]]},
+  {"id":"c","order":"CAB","corpus":"linux-c-slice","prompt":"Find the definition of sched_init (not a prototype or a caller). Cite the declaration line and also the line in init/main.c that calls it.","symbol":"sched_init","provider":"c-family","checks":[["kernel/sched/core.c",9050,9050,"void __init sched_init(void)"],["init/main.c",1075,1075,"sched_init();"]]},
+  {"id":"rust","order":"ACB","corpus":"linux-rust-slice","prompt":"In the minimal Rust kernel sample, locate the Drop::drop method on RustMinimal. Give the exact inclusive range of the method only, from its declaration to its closing brace.","symbol":"drop","provider":"rust","checks":[["samples/rust/rust_minimal.rs",52,55,"fn drop(&mut self)"]]}
+]
