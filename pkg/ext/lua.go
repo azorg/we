@@ -20,6 +20,8 @@ import (
 	"unicode/utf8"
 
 	lua "github.com/yuin/gopher-lua"
+
+	"github.com/azorg/we/internal/luaload"
 )
 
 // LuaOptions configures the in-process Lua runtime limits.
@@ -29,6 +31,19 @@ type LuaOptions struct {
 
 	// MaxScriptBytes limits the entry script size (default 1 MiB).
 	MaxScriptBytes int
+
+	// MaxModuleBytes limits one required module file (default 1 MiB).
+	MaxModuleBytes int
+
+	// MaxTotalBytes limits the sum of all required modules per runtime
+	// (default 4 MiB).
+	MaxTotalBytes int
+
+	// MaxModules limits the number of required modules (default 64).
+	MaxModules int
+
+	// MaxModuleDepth limits nested require calls (default 8).
+	MaxModuleDepth int
 
 	// MaxResultBytes limits the JSON result value returned by invoke/register (default 1 MiB).
 	MaxResultBytes int
@@ -1803,6 +1818,13 @@ func (r *LuaRuntime) installAPI() {
 	L.SetGlobal("print", L.NewFunction(logFn))
 	L.SetGlobal("we", weTable)
 	L.SetGlobal("ctx", ctxTable)
+	// Sandboxed module loader for multi-file Lua extensions (REQ-EXT-075).
+	L.SetGlobal("require", L.NewFunction(lua.LGFunction(luaload.New(r.dir, luaload.Options{
+		MaxModuleBytes: r.opts.MaxModuleBytes,
+		MaxTotalBytes:  r.opts.MaxTotalBytes,
+		MaxModules:     r.opts.MaxModules,
+		MaxDepth:       r.opts.MaxModuleDepth,
+	}))))
 
 	// The UI-thread model/state bridge is shared with raw and line mode, neither
 	// of which can safely service a reentrant synchronous call from the worker.

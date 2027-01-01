@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/azorg/we/internal/luaload"
 	"github.com/azorg/we/pkg/ext"
 	lua "github.com/yuin/gopher-lua"
 	"github.com/yuin/gopher-lua/ast"
@@ -112,7 +113,7 @@ func run(dir string, out io.Writer, timeout time.Duration) error {
 	}
 	failed := 0
 	for _, test := range tests {
-		if err := test.execute(m.Entry, entry, timeout); err != nil {
+		if err := test.execute(dir, m.Entry, entry, timeout); err != nil {
 			if _, werr := fmt.Fprintf(out, "FAIL %s: %s: %v\n", test.file, test.name, err); werr != nil {
 				return werr
 			}
@@ -129,7 +130,7 @@ func run(dir string, out io.Writer, timeout time.Duration) error {
 	return nil
 }
 
-func (test testCase) execute(name string, entry []byte, timeout time.Duration) error {
+func (test testCase) execute(dir, name string, entry []byte, timeout time.Duration) error {
 	L := lua.NewState(lua.Options{
 		SkipOpenLibs: true, CallStackSize: 128,
 		RegistrySize: 4096, RegistryMaxSize: 16384, RegistryGrowStep: 1024,
@@ -139,8 +140,11 @@ func (test testCase) execute(name string, entry []byte, timeout time.Duration) e
 		L.Push(L.NewFunction(open))
 		L.Call(0, 0)
 	}
-	for _, key := range []string{"dofile", "loadfile", "load", "loadstring", "require", "module", "collectgarbage", "newproxy", "_printregs"} {
+	for _, key := range []string{"dofile", "loadfile", "load", "loadstring", "module", "collectgarbage", "newproxy", "_printregs"} {
 		L.SetGlobal(key, lua.LNil)
+	}
+	if err := luaload.Install(L, luaload.Options{Dir: dir}); err != nil {
+		return err
 	}
 	L.SetGlobal("we", L.NewTable())
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)

@@ -49,7 +49,8 @@ local function Test_Not_Local() end
 if true then function Test_Not_Nested() end end
 function we.Test_Not_Field() end
 function we:Test_Not_Method() end
-assert(not (os or io or debug or package or require or load or loadfile or dofile or loadstring))
+assert(not (os or io or debug or package or load or loadfile or dofile or loadstring))
+assert(type(require) == 'function', 'sandboxed require missing')
 assert(count == nil and invoke)
 we.stub = function(n) return n end
 function Test_Invoke_First() assert(invoke() == 1) end
@@ -67,6 +68,30 @@ function Test_Invoke_Second() assert(invoke() == 1) end`,
 	}
 	if strings.Contains(out.String(), "Test_Not_") {
 		t.Fatalf("unexpected test: %s", &out)
+	}
+}
+
+// TestRequireModules verifies that Lua extension tests can require sibling
+// modules from the extension directory (SPEC REQ-EXT-075).
+func TestRequireModules(t *testing.T) {
+	dir := fixture(t, map[string]string{
+		"app.lua":      "local store = require(\"store\")\nvalue = store + 1\n",
+		"store.lua":    `return 41`,
+		"app_test.lua": `function Test_App_Value() assert(value == 42, tostring(value)) end`,
+	})
+	var out bytes.Buffer
+	if err := run(dir, &out, time.Second); err != nil {
+		t.Fatalf("%v: %s", err, &out)
+	}
+	// The entry script itself loads the module, so the module file must be
+	// readable. Require of a missing module fails the test run.
+	missing := fixture(t, map[string]string{
+		"app.lua":      `local x = require("absent")`,
+		"app_test.lua": `function Test_App_Value() end`,
+	})
+	out.Reset()
+	if err := run(missing, &out, time.Second); err == nil {
+		t.Fatal("require of a missing module must fail")
 	}
 }
 

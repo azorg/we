@@ -74,8 +74,11 @@ function shutdown() log("bye") end
 
 func TestLuaRuntimeSandboxAndErrors(t *testing.T) {
 	script := `
-if os ~= nil or io ~= nil or dofile ~= nil or loadfile ~= nil or require ~= nil then
+if os ~= nil or io ~= nil or dofile ~= nil or loadfile ~= nil or load ~= nil or loadstring ~= nil or package ~= nil then
   error("unsafe globals exposed")
+end
+if type(require) ~= "function" then
+  error("sandboxed require missing")
 end
 function invoke(name, args)
   if name == "boom" then error("boom") end
