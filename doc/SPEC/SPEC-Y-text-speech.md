@@ -400,7 +400,7 @@ FFmpeg/`whisper-cli` с VAD/eSpeak/выбранный проигрыватель
 | `language` | `auto` | общий язык ввода/вывода (`auto\|ru\|en`); задаётся `/voice-lang` |
 | `say_language` | `auto` | сохранённый язык вывода (`auto\|ru\|en\|mixed`); задаётся `/say-lang` |
 | `read_language` | `auto` | legacy-ключ совместимости; используется `language` |
-| `tts_engine` | `espeak` | движок синтеза (`espeak\|piper`) |
+| `tts_engine` | `piper` | движок синтеза (`espeak\|piper`) |
 | `player` | `paplay` | проигрыватель (`paplay\|aplay\|pw-play`) |
 | `output_device` | `""` | устройство вывода (необязательно) |
 | `voice` | `""` | голос eSpeak (необязательно) |

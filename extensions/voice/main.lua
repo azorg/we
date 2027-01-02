@@ -4,7 +4,7 @@
 ---@type table<string, string|number|boolean>
 local DEFAULTS = {
   language = "auto", model = "base", max_seconds = 240,
-  tts_engine = "espeak", player = "paplay", read_language = "auto", say_language = "auto",
+  tts_engine = "piper", player = "paplay", read_language = "auto", say_language = "auto",
   model_path = "", vad_model_path = "", piper_command = "", piper_model = "", piper_sha256 = "",
   piper_model_en = "", piper_sha256_en = "", piper_voice_dir = "", audio_backend = "auto",
   input_device = "default", output_device = "", voice = "",
@@ -1313,12 +1313,12 @@ local function voice_select(args)
   local argv = type(args) == "table" and args or {}
   local parsed = parse_voice_select_args(argv)
   if not parsed then return "usage: /say-select [--lang ru|en] NAME" end
-  if setting("tts_engine") ~= "piper" then
+  local result, err = helper_voices(parsed.name)
+  if not result and setting("tts_engine") ~= "piper" then
     if not parsed.name:match("^[A-Za-z0-9_+%-%.]+$") then return "Voice: invalid voice name" end
     if not set_setting("voice", parsed.name) then return "Voice: settings_write_failed" end
     return "Voice: espeak voice " .. parsed.name
   end
-  local result, err = helper_voices(parsed.name)
   if not result then return "Voice: " .. tostring(err) end
   local path = result.path
   local sha = result.sha256
@@ -1371,7 +1371,6 @@ local function say_select_candidates(argv)
   end
   if expect_language then return {"ru", "en"} end
   if has_name then return {} end
-  if setting("tts_engine") ~= "piper" then return {} end
   local result = helper_voices(nil)
   if not result then return {} end
   local out = {}

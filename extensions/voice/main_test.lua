@@ -856,7 +856,7 @@ function Test_Settings_DefaultsDenialsAndDoctor()
   contains(summary, 'Doctor: {"ok":true}')
   local output = h:cmd("say-settings")
   contains(output, "Say settings")
-  contains(output, "tts_engine=espeak")
+  contains(output, "tts_engine=piper")
   contains(output, 'Doctor: {"ok":true}')
   eq(request_append("context", {step = 0}), nil)
   h.fail_storage = true
@@ -1173,6 +1173,14 @@ function Test_VoiceVoice_ListAndSelectPiper()
   eq(h:cmd("say-list"), "Voice: voice_dir_missing")
   h.voices_failure = nil
   eq(h:cmd("say-select", "bad/name"), "usage: /say-select [--lang ru|en] NAME")
+  h.settings.tts_engine = "espeak"
+  h.voices_selected = '{"ok":true,"name":"ru_RU-valya-medium","lang":"ru","path":"/voices/ru_RU-valya-medium.onnx","sha256":"' .. string.rep("d", 64) .. '"}'
+  h.voice_decode[h.voices_selected] = {ok = true, name = "ru_RU-valya-medium", lang = "ru",
+    path = "/voices/ru_RU-valya-medium.onnx", sha256 = string.rep("d", 64)}
+  eq(h:cmd("say-select", "ru_RU-valya-medium"), "Voice: ru_RU-valya-medium (ru)")
+  eq(h.settings.piper_model, "/voices/ru_RU-valya-medium.onnx")
+  eq(h.settings.piper_sha256, string.rep("d", 64))
+  eq(h.settings.tts_engine, "piper")
 end
 
 function Test_SaySelect_Completion()
@@ -1203,15 +1211,20 @@ function Test_SaySelect_Completion()
   eq(#out, 0)
   h.settings.tts_engine = "espeak"
   out = select({args = {}, prefix = ""})
-  eq(#out, 0)
+  eq(out[1], "--lang")
+  eq(out[2].name, "ru_RU-denis-medium")
+  eq(out[3].name, "en_US-ljspeech-medium")
   h.voices_failure = "voice_dir_missing"
-  h.settings.tts_engine = "piper"
   out = select({args = {}, prefix = ""})
   eq(#out, 0)
+  h.voices_failure = nil
+  h.settings.tts_engine = "piper"
 end
 
 function Test_VoiceVoice_EspeakAndErrors()
   local h = host()
+  h.settings.tts_engine = "espeak"
+  h.voices_failure = "voice_dir_missing"
   eq(h:cmd("say-list"), "Voice: espeak voice=default; use /say-select NAME or /ext config voice voice NAME")
   eq(h:cmd("say-select", "en-us"), "Voice: espeak voice en-us")
   eq(h.settings.voice, "en-us")
@@ -1236,7 +1249,9 @@ function Test_VoiceAndSay_SubcommandsSettingsAndUsage()
   eq(h:cmd("voice-model", "small"), "Voice model: small")
   eq(h.settings.model, "small")
   eq(h:cmd("voice-model", "tiny"), "usage: /voice-model [base|small]")
-  eq(h:cmd("say-engine"), "Say engine: espeak")
+  eq(h:cmd("say-engine"), "Say engine: piper")
+  eq(h:cmd("say-engine", "espeak"), "Say engine: espeak")
+  eq(h.settings.tts_engine, "espeak")
   eq(h:cmd("say-engine", "piper"), "Say engine: piper")
   eq(h.settings.tts_engine, "piper")
   eq(h:cmd("say-engine", "bogus"), "usage: /say-engine [espeak|piper]")

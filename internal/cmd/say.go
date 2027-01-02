@@ -84,7 +84,7 @@ func (a sayCommand) Description() string {
 // voiceSettings loads optional installed voice settings and falls back to defaults.
 func voiceSettings() saySettings {
 	settings := saySettings{
-		Engine: "espeak", Player: "paplay", Language: "auto", ReadLanguage: "auto", SayLanguage: "auto", Model: "base", MaxSeconds: 240,
+		Engine: "piper", Player: "paplay", Language: "auto", ReadLanguage: "auto", SayLanguage: "auto", Model: "base", MaxSeconds: 240,
 		DictationShortcut: "alt+v", CancelShortcut: "alt+x", ReadShortcut: "alt+r",
 	}
 	_, store, err := userSettings("voice")

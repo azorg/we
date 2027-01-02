@@ -67,7 +67,7 @@ func TestSayTextStreamsChunksAndAvoidsArgvText(t *testing.T) {
 		t.Fatalf("stdout=%q", res.out)
 	}
 	log := readSayLog(t, logPath)
-	if !strings.Contains(log, "ARGS tts --engine espeak --lang en --player paplay") {
+	if !strings.Contains(log, "ARGS tts --engine piper --lang en --player paplay") {
 		t.Fatalf("helper args missing: %q", log)
 	}
 	if !strings.Contains(log, `FRAME {"cmd":"say","text":"Hello world"}`) {
@@ -222,7 +222,7 @@ func TestSayLangSwitchTandemFlag(t *testing.T) {
 	if res.code != 0 {
 		t.Fatalf("auto: code=%d err=%q", res.code, res.err)
 	}
-	if log := readSayLog(t, logPath); !strings.Contains(log, "ARGS tts --engine espeak --lang auto --player paplay") {
+	if log := readSayLog(t, logPath); !strings.Contains(log, "ARGS tts --engine piper --lang auto --player paplay") {
 		t.Fatalf("auto log=%q", log)
 	}
 	res = runSay("--lang", "fr", "text")
