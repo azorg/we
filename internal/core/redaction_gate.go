@@ -42,6 +42,15 @@ var ErrRedactionNoApprover = errors.New("core: redaction requires an interactive
 // policy to one outbound provider request. With policy ask it asks the
 // configured RedactionApprover; nil approver fails closed (request not sent).
 func (a *Agent) prepareOutboundRequest(ctx context.Context, req llm.Request) (llm.Request, error) {
+	out, err := a.redactOutboundRequest(ctx, req)
+	if err == nil {
+		boundOutboundIndexResults(req, &out)
+	}
+	return out, err
+}
+
+// redactOutboundRequest applies the redaction policy before the model boundary.
+func (a *Agent) redactOutboundRequest(ctx context.Context, req llm.Request) (llm.Request, error) {
 	re := a.re
 	if re == nil || !re.Enabled() {
 		return req, nil

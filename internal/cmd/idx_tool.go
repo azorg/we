@@ -56,13 +56,14 @@ func registerIndexTool(reg *tools.Registry, idxReg *idxsvc.Registry) {
 
 // handleIndexTool executes one idx agent tool call through the index facade.
 func handleIndexTool(ctx context.Context, idxReg *idxsvc.Registry, raw json.RawMessage) (tools.Result, error) {
+	budget := tools.OutputBytes(ctx)
 	var in idxToolInput
 	if err := json.Unmarshal(raw, &in); err != nil {
-		return tools.Result{Output: "invalid input: " + err.Error(), IsError: true}, nil
+		return tools.Result{Output: idxsvc.AgentErrorText("invalid input: "+err.Error(), budget), IsError: true}, nil
 	}
 	action, err := normalizeIndexAction(in.Action)
 	if err != nil {
-		return tools.Result{Output: err.Error(), IsError: true}, nil
+		return tools.Result{Output: idxsvc.AgentErrorText(err.Error(), budget), IsError: true}, nil
 	}
 	query := in.Query
 	if strings.TrimSpace(query) == "" {
@@ -82,21 +83,18 @@ func handleIndexTool(ctx context.Context, idxReg *idxsvc.Registry, raw json.RawM
 	if limit > idxsvc.MaxLimit {
 		limit = idxsvc.MaxLimit
 	}
-	res, err := idxReg.Run(ctx, idxsvc.Request{
+	text, err := idxReg.RunAgentText(ctx, idxsvc.Request{
 		Action:   action,
 		Query:    query,
 		Path:     strings.TrimSpace(in.Path),
 		Language: strings.TrimSpace(in.Language),
 		Provider: strings.TrimSpace(in.Provider),
 		Limit:    limit,
-	})
+	}, budget)
 	if ctxErr := ctx.Err(); ctxErr != nil {
 		return tools.Result{}, ctxErr
 	}
-	if err != nil {
-		return tools.Result{Output: "idx: " + err.Error(), IsError: true}, nil
-	}
-	return tools.Result{Output: tools.TruncateOutput(res.Text, tools.OutputBytes(ctx))}, nil
+	return tools.Result{Output: text, IsError: err != nil}, nil
 }
 
 // normalizeIndexAction maps user tool action aliases to canonical actions.

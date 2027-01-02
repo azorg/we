@@ -59,6 +59,15 @@ func FormatRecords(action string, recs []Record, limit int) string {
 
 // renderRecords formats the selected prefix without reordering or deduplicating it.
 func renderRecords(action string, records []Record, truncated, showOwner bool) string {
+	lines := recordLines(action, records, showOwner)
+	if truncated {
+		lines = append(lines, "...[truncated]")
+	}
+	return strings.Join(lines, "\n")
+}
+
+// recordLines returns one rendered line per selected record.
+func recordLines(action string, records []Record, showOwner bool) []string {
 	lines := make([]string, 0, len(records)+1)
 	if len(records) == 0 {
 		lines = append(lines, "no matches")
@@ -70,10 +79,7 @@ func renderRecords(action string, records []Record, truncated, showOwner bool) s
 		}
 		lines = append(lines, line)
 	}
-	if truncated {
-		lines = append(lines, "...[truncated]")
-	}
-	return strings.Join(lines, "\n")
+	return lines
 }
 
 // EOF: "format.go"

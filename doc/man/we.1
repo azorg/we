@@ -134,6 +134,13 @@ secret-like values are redacted. \fBwe idx export\fR prints a JSON snapshot
 with up to \fB\-\-limit\fR records per provider (\fBtruncated\fR when more
 exist; derived \fBrefs\fR/\fBmap\fR views are not included); \fBwe idx mcp\fR
 runs a stdio JSON-RPC 2.0 MCP server for other agents.
+.IP
+Only the agent tool's text sent to the model is capped at 16 KiB. It keeps
+\fBpartial\fR diagnostics ahead of whole result lines and adds one separate
+\fB...[truncated]\fR marker when records are omitted by a limit. Truncation
+is not provider incompleteness and does not turn a structural error into
+success. This text cap does not change CLI, TUI, MCP or JSON output. See
+\fBwe handbook index\fR and \fBwe handbook tools\fR for retry examples.
 .TP
 .B handbook \fR[<topic> | search <query> | manual|extensions|faq|features|readme|roadmap|man [section] | full|all | export [dir|file]] [options]
 Read the embedded bilingual we handbook (RU/EN): compact layer-1 topics,

@@ -90,7 +90,22 @@ we idx mcp
 
 - The read-only `idx` tool (`action` = `search|sym|refs|file|map|docs|stats`)
   is registered only while at least one enabled provider is active.
-- Use `idx` before `grep` to navigate code and documentation.
+- The text sent to the model is limited to 16 KiB, including diagnostics,
+  separators and the marker. The tool keeps `partial` diagnostics first,
+  with provider names and reasons when they fit. Otherwise it says details
+  were omitted and indicates if multiple providers are partial. The rest
+  holds as many whole result lines as fit, in order, with no broken paths,
+  line ranges or UTF-8 characters.
+- A single `...[truncated]` means records were omitted because of the hit
+  count or byte limit, even if no record fits. Merely reaching a limit
+  does not add the marker. Truncation is separate from provider `partial`:
+  it does not turn a structural error into success. A complete empty result
+  is `no matches`. The 16 KiB limit applies only to the agent tool's text,
+  not to `we idx`, `/idx`, MCP or JSON.
+- Use `idx` before `grep`. If a search is truncated, ask the agent to retry
+  with a more specific query or a `path` filter, then `read` the returned
+  range. If a provider is partial, verify results with `grep` and `read`;
+  do not infer that missing entries are absent from the workspace.
 
 ## MCP bridge for other agents
 

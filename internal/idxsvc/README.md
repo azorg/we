@@ -63,7 +63,9 @@ scan, package map) are not part of the snapshot.
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func AgentErrorText](#AgentErrorText)
 - [func FormatRecords](#FormatRecords)
+- [func ReboundAgentOutput](#ReboundAgentOutput)
 - [func RedactText](#RedactText)
 - [func ServeMCP](#ServeMCP)
 - [type BuildSummary](#BuildSummary)
@@ -85,6 +87,7 @@ scan, package map) are not part of the snapshot.
   - [func (*Registry) IDs](#Registry.IDs)
   - [func (*Registry) Remove](#Registry.Remove)
   - [func (*Registry) Run](#Registry.Run)
+  - [func (*Registry) RunAgentText](#Registry.RunAgentText)
   - [func (*Registry) Select](#Registry.Select)
   - [func (*Registry) SetEnabled](#Registry.SetEnabled)
   - [func (*Registry) SetEnabledChecked](#Registry.SetEnabledChecked)
@@ -108,6 +111,13 @@ const (
 	// MaxLimit is the maximum number of returned records.
 	MaxLimit = 500
 )
+```
+
+<a name="AgentOutputBytes"></a>
+AgentOutputBytes is the hard limit for an idx result sent to the model.
+
+```go
+const AgentOutputBytes = 16 * 1024
 ```
 
 <a name="ContractVersion"></a>
@@ -159,6 +169,15 @@ var (
 )
 ```
 
+<a name="AgentErrorText"></a>
+## func [AgentErrorText](<agent_output.go#L43-L45>)
+
+AgentErrorText bounds a non-provider error without cutting its message.
+
+```go
+func AgentErrorText(text string, budget int) string
+```
+
 <a name="FormatRecords"></a>
 ## func [FormatRecords](<format.go#L45-L58>)
 
@@ -168,6 +187,16 @@ cut result ends with the "...[truncated]" marker.
 
 ```go
 func FormatRecords(action string, recs []Record, limit int) string
+```
+
+<a name="ReboundAgentOutput"></a>
+## func [ReboundAgentOutput](<agent_output.go#L136-L170>)
+
+ReboundAgentOutput enforces the model budget on the result already kept in
+the transcript. Shorter masks cannot recover rows the tool stage dropped.
+
+```go
+func ReboundAgentOutput(original, masked string, budget int) string
 ```
 
 <a name="RedactText"></a>
@@ -546,6 +575,17 @@ redaction and formatting.
 
 ```go
 func (r *Registry) Run(ctx context.Context, req Request) (Result, error)
+```
+
+<a name="Registry.RunAgentText"></a>
+### func (*Registry) [RunAgentText](<agent_output.go#L28-L40>)
+
+RunAgentText bounds the actual tool result before it enters the transcript.
+The configured tool budget cannot enlarge the transcript or model limit.
+CLI, MCP and JSON callers use the unchanged facade result. Errors stay errors.
+
+```go
+func (r *Registry) RunAgentText(ctx context.Context, req Request, budget int) (string, error)
 ```
 
 <a name="Registry.Select"></a>

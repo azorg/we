@@ -225,7 +225,7 @@ func DirectoryGrantPlan(workDir, tool, resource string) (pattern string, allowTo
 ```
 
 <a name="FormatRedactionCandidate"></a>
-## func [FormatRedactionCandidate](<redaction_gate.go#L164-L179>)
+## func [FormatRedactionCandidate](<redaction_gate.go#L173-L188>)
 
 FormatRedactionCandidate renders one candidate kind for the local ask dialog:
 kind, count when greater than one, and explicit value -> replacement pairs
@@ -236,7 +236,7 @@ func FormatRedactionCandidate(c RedactionCandidateSummary) string
 ```
 
 <a name="FormatRedactionKinds"></a>
-## func [FormatRedactionKinds](<redaction_gate.go#L200-L213>)
+## func [FormatRedactionKinds](<redaction_gate.go#L209-L222>)
 
 FormatRedactionKinds renders candidate kinds and counts without values for
 transcript, session and audit-safe decision summaries.
@@ -246,7 +246,7 @@ func FormatRedactionKinds(req RedactionRequest) string
 ```
 
 <a name="FormatRedactionSummaryLines"></a>
-## func [FormatRedactionSummaryLines](<redaction_gate.go#L185-L196>)
+## func [FormatRedactionSummaryLines](<redaction_gate.go#L194-L205>)
 
 FormatRedactionSummaryLines renders the candidate list header and one line
 per kind for TUI/CLI local dialogs. The returned text contains raw candidate

@@ -108,6 +108,11 @@ func (r *Registry) Run(ctx context.Context, req Request) (Result, error) {
 
 // run executes a facade call, optionally labeling owners in outline text.
 func (r *Registry) run(ctx context.Context, req Request, showOwner bool) (Result, error) {
+	return r.runFormatted(ctx, req, showOwner, 0)
+}
+
+// runFormatted selects the agent-only presentation when agentBytes is positive.
+func (r *Registry) runFormatted(ctx context.Context, req Request, showOwner bool, agentBytes int) (Result, error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -177,7 +182,7 @@ func (r *Registry) run(ctx context.Context, req Request, showOwner bool) (Result
 		return Result{Action: action, Diagnostics: diags}, err
 	}
 
-	return assemble(action, op, root, providers, outcomes, diags, limit, showOwner)
+	return assemble(action, op, root, providers, outcomes, diags, limit, showOwner, agentBytes)
 }
 
 // checkArgs validates action-specific arguments.
@@ -273,7 +278,7 @@ func callProvider(ctx context.Context, p Provider, root, op, action, query, file
 }
 
 // assemble merges provider outcomes into a Result and applies the error matrix.
-func assemble(action, op, root string, providers []Provider, outcomes []callOutcome, selDiags []Diagnostic, limit int, showOwner bool) (Result, error) {
+func assemble(action, op, root string, providers []Provider, outcomes []callOutcome, selDiags []Diagnostic, limit int, showOwner bool, agentBytes int) (Result, error) {
 	statuses := make([]ProviderStatus, 0, len(outcomes))
 	diagnostics := append([]Diagnostic(nil), selDiags...)
 	var records []Record
@@ -352,6 +357,9 @@ func assemble(action, op, root string, providers []Provider, outcomes []callOutc
 	switch action {
 	case "build", "check", "stats":
 		summary := summarize(action, root, statuses, warnings, contract)
+		if agentBytes > 0 && action == "stats" {
+			return Result{Text: formatAgentOutput(summaryLines(summary, agentLine), reasons, providerTruncated, agentBytes)}, nil
+		}
 		summary.Partial = incomplete
 		doc, _ := json.Marshal(summary)
 		res := Result{
@@ -370,7 +378,7 @@ func assemble(action, op, root string, providers []Provider, outcomes []callOutc
 	case "export":
 		return assembleExport(root, statuses, items, providerTrunc, diagnostics, records, providerTruncated, incomplete, reasons, failed)
 	default:
-		return assembleRecords(action, statuses, diagnostics, records, warnings, limit, providerTruncated, incomplete, reasons, failed, showOwner)
+		return assembleRecords(action, statuses, diagnostics, records, warnings, limit, providerTruncated, incomplete, reasons, failed, showOwner, agentBytes)
 	}
 }
 
@@ -417,7 +425,7 @@ func assembleExport(root string, statuses []ProviderStatus, items [][]Record, pr
 
 // assembleRecords merges record outcomes for the record actions.
 func assembleRecords(action string, statuses []ProviderStatus, diagnostics []Diagnostic, records []Record,
-	warnings []string, limit int, truncated, incomplete bool, reasons []string, failed, showOwner bool) (Result, error) {
+	warnings []string, limit int, truncated, incomplete bool, reasons []string, failed, showOwner bool, agentBytes int) (Result, error) {
 	merged := mergeRecords(records)
 	limitTruncated := len(merged) > limit
 	truncated = truncated || limitTruncated
@@ -436,6 +444,9 @@ func assembleRecords(action string, statuses []ProviderStatus, diagnostics []Dia
 	res.Records = merged[:len(merged):len(merged)]
 	if structuralAct[action] && incomplete {
 		return res, newActionError(action, reasons, failed)
+	}
+	if agentBytes > 0 {
+		return Result{Text: formatAgentOutput(recordLines(action, merged, showOwner), reasons, truncated, agentBytes)}, nil
 	}
 	text := renderRecords(action, merged, truncated, showOwner)
 	if incomplete && len(reasons) > 0 {
@@ -483,29 +494,36 @@ func summarize(action, root string, statuses []ProviderStatus, warnings []string
 
 // summaryText renders a compact redacted summary for build, check and stats.
 func summaryText(s BuildSummary) string {
-	var b strings.Builder
+	return strings.Join(summaryLines(s, func(s string) string { return s }), "\n")
+}
+
+// summaryLines renders one header and one whole line per provider.
+func summaryLines(s BuildSummary, display func(string) string) []string {
+	var header string
 	switch s.Action {
 	case "build":
-		fmt.Fprintf(&b, "build: providers=%d files=%d records=%d db-bytes=%d",
+		header = fmt.Sprintf("build: providers=%d files=%d records=%d db-bytes=%d",
 			len(s.Providers), s.Files, s.Records, s.DBBytes)
 	case "check":
-		fmt.Fprintf(&b, "check: providers=%d stale=%t", len(s.Providers), s.Stale)
+		header = fmt.Sprintf("check: providers=%d stale=%t", len(s.Providers), s.Stale)
 	default:
-		fmt.Fprintf(&b, "stats: providers=%d files=%d records=%d db-bytes=%d contract=%d",
+		header = fmt.Sprintf("stats: providers=%d files=%d records=%d db-bytes=%d contract=%d",
 			len(s.Providers), s.Files, s.Records, s.DBBytes, s.Contract)
 	}
+	lines := make([]string, 1, len(s.Providers)+1)
+	lines[0] = header
 	for _, st := range s.Providers {
-		line := fmt.Sprintf("\n  %s: status=%s", st.ID, st.Status)
+		line := fmt.Sprintf("  %s: status=%s", st.ID, st.Status)
 		if st.State != "" {
-			line += " state=" + RedactText(st.State)
+			line += " state=" + display(RedactText(st.State))
 		}
 		line += fmt.Sprintf(" files=%d records=%d db-bytes=%d", st.Files, st.Records, st.DBBytes)
 		if st.Message != "" {
-			line += " message=" + RedactText(st.Message)
+			line += " message=" + display(RedactText(st.Message))
 		}
-		b.WriteString(line)
+		lines = append(lines, line)
 	}
-	return b.String()
+	return lines
 }
 
 // appendPartial adds a reason unless the same text is already present.

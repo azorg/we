@@ -58,6 +58,9 @@ const (
 	// MaxLimit is the maximum number of returned records.
 	MaxLimit = 500
 )
+const AgentOutputBytes = 16 * 1024
+    AgentOutputBytes is the hard limit for an idx result sent to the model.
+
 const ContractVersion = 1
     ContractVersion is the index provider contract version supported by the
     facade.
@@ -94,10 +97,17 @@ var (
 
 FUNCTIONS
 
+func AgentErrorText(text string, budget int) string
+    AgentErrorText bounds a non-provider error without cutting its message.
+
 func FormatRecords(action string, recs []Record, limit int) string
     FormatRecords renders records as compact, redacted, deduplicated and
     deterministically ordered text lines. Empty input yields "no matches" and a
     cut result ends with the "...[truncated]" marker.
+
+func ReboundAgentOutput(original, masked string, budget int) string
+    ReboundAgentOutput enforces the model budget on the result already kept in
+    the transcript. Shorter masks cannot recover rows the tool stage dropped.
 
 func RedactText(s string) string
     RedactText hides secret-like values in untrusted provider text.
@@ -348,6 +358,12 @@ func (r *Registry) Run(ctx context.Context, req Request) (Result, error)
     Run executes one facade action: selection, budgeted fan-out, reply
     validation, merging/deduplication/ordering/limits, the completeness matrix,
     redaction and formatting.
+
+func (r *Registry) RunAgentText(ctx context.Context, req Request, budget int) (string, error)
+    RunAgentText bounds the actual tool result before it enters the transcript.
+    The configured tool budget cannot enlarge the transcript or model limit.
+    CLI, MCP and JSON callers use the unchanged facade result. Errors stay
+    errors.
 
 func (r *Registry) Select(op string, f Filters) ([]Provider, []Diagnostic)
     Select returns the providers matching a contract operation and filters in

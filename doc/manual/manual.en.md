@@ -1981,6 +1981,27 @@ There is one bridge — `we idx mcp`; it lives in the agent configuration
   Cite `file:line` in the answer; `grep`/`find`/full reads are the fallback.
 ```
 
+### When a navigation result is incomplete
+
+- Agent `idx`: the model receives up to 16 KiB, with `partial` diagnostics
+  taking priority over whole result lines. `...[truncated]` means records
+  were omitted, not that a provider is partial. A complete empty result is
+  `no matches`; a structural action that depends on a partial provider
+  still fails. The text limit does not apply to `we idx`, `/idx`, MCP or
+  JSON. For example, ask the agent to search for `ServeMCP` again with
+  `path` set to `internal/cmd`, then read the returned range.
+- Agent `grep`: `limits.search-max-lines` is shared across the entire call.
+  `...[truncated]` appears only if another allowed match was found within
+  the existing 5,000-entry traversal limit. Without a marker, do not assume
+  the search visited the whole tree; retry in a specific directory or file.
+- Agent `read`: `offset` counts from line 1 and `limit` counts lines. The
+  tool selects the source range before applying `limits.read-max-bytes`.
+  If `...[truncated]` appears, ask for fewer lines, for example
+  `offset: 32770, limit: 10`. A confirmed end of file is not an error. If the tool
+  cannot check the whole file or the file exceeds the larger of 16 MiB and
+  `limits.read-max-bytes`, it returns an error without content, even for the
+  first line.
+
 ## Help and man pages
 
 ```bash
