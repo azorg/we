@@ -6,6 +6,14 @@
 
 - `plan133/rerun`, `6573977b`: [PLAN-0133](doc/ai/plans/0133.plan-navigation-output.md#10a-полный-повтор-языковой-матрицы-на-6573977b) §10a, [санитизированный JSON](doc/ai/qa/evidence/0133.language-final.json). 2308 PASS, 1 FAIL (`cold.no-store`), без BLOCKED; 10 провайдеров, 15 языковых идентификаторов, 41 суффикс. Все записи проверок совпали с историческими; тесты, приёмка и исходное свидетельство не менялись. Без коммита.
 
+## 2027-01-02 (AI-ассистент) — BUG-0219: понятная подсказка при отсутствии `we-voice-helper`; BL-0009 в бэклоге
+
+- Основание: жалоба Автора 2027-01-02 на сообщение `we say-test: we-voice-helper not found on PATH (install the voice extension helper)` при уже установленном помощнике; указание Автора «Оформи» по подсказкам `/say-select` при отсутствии голоса Piper и коротким именам голосов.
+- Воспроизведение: `PATH=/usr/local/bin:/usr/bin:/bin we say-test` (и `we say-list`, `we say-select`, `we transcribe`) → старый текст, код 1; помощник лежит в `~/.local/bin` (туда его ставит `make install-lua-extensions`), но каталога нет в `PATH`.
+- Исправление: общий `lookupVoiceHelper()` в `internal/cmd/voice.go` (используется в `voice.go`, `say.go`, `transcribe.go`): если `~/.local/bin/we-voice-helper` существует и исполняем — `we-voice-helper not found on PATH; found <path> - add <dir> to PATH`; иначе — `...; install it with "make install-lua-extensions" and add ~/.local/bin to PATH`. Автопоиск вне `PATH` не добавлен (`REQ-VOICE-001`).
+- Документы: [BUG-0219](doc/ai/bugs/0219.voice-helper-missing-message.md) (ЗАКРЫТ, внутренний аудит в §0), [BL-0009](doc/ai/backlog/0009.voice-select-ux.md) (В ПЛАНАХ: подсказка при `voice_missing` и короткие имена в `/say-select`), `doc/ai/backlog/README.md` (сводка/индекс/журнал), `doc/ai/STATE.md`.
+- Проверки: регресс `TestVoiceHelperMissingHint` FAIL до / PASS после (негативный контроль в отдельном `git worktree` на `HEAD`), обновлён `TestTranscribeHelperNotFound`; `go test ./internal/cmd -run 'TestSay|TestVoice|TestTranscribe|TestFlatVoice' -count=1` PASS; `go vet ./internal/cmd` — без замечаний; `make blanklines-check` PASS; `make check` PASS (SKIP: гейты `../ai-rnd`, tmux, lint/gosec/govulncheck); `make index` обновил `doc/ai/index/{PACKAGES,DOCS}.txt`; ручной прогон нового `we` с урезанным `PATH` (два случая: помощник найден в `~/.local/bin` и помощник отсутствует) — подсказки корректны. `make backlog-check`/`ai-docs-check`/`doc-ids-check` — SKIP без `../ai-rnd`; сводка и индекс бэклога обновлены вручную в формате генератора. Push не выполнялся (`D-07`); независимое ревью не проводилось.
+
 ## 2027-01-02 — PLAN-0133: подготовка изменений навигации
 
 - [PLAN-0133](doc/ai/plans/0133.plan-navigation-output.md) — черновик, [AUDIT-0167](doc/ai/audit/0167.navigation-limit-audit.md): воспроизведены BUG-0214 и BUG-0215. Проверена фактическая выдача агента и отдельно синтетический контроль BigPC. Изменения продукта и SPEC не начинались.

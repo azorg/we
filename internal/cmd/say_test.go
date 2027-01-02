@@ -188,6 +188,35 @@ func TestSayUsageAndHelperErrors(t *testing.T) {
 	}
 }
 
+func TestVoiceHelperMissingHint(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("shell helper fixture requires POSIX")
+	}
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("WE_AGENT_DIR", t.TempDir())
+	t.Setenv("PATH", t.TempDir())
+	for _, name := range []string{"say-test", "say-list"} {
+		res := runSayCommand(name)
+		if res.code != 1 || !strings.Contains(res.err, "we-voice-helper not found on PATH") ||
+			!strings.Contains(res.err, `make install-lua-extensions`) || !strings.Contains(res.err, "~/.local/bin") {
+			t.Fatalf("%s without helper: code=%d out=%q err=%q", name, res.code, res.out, res.err)
+		}
+	}
+	bin := filepath.Join(home, ".local", "bin")
+	if err := os.MkdirAll(bin, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	helper := filepath.Join(bin, "we-voice-helper")
+	if err := os.WriteFile(helper, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	res := runSayCommand("say-test")
+	if res.code != 1 || !strings.Contains(res.err, "found "+helper+" - add "+bin+" to PATH") {
+		t.Fatalf("installed helper hint: code=%d out=%q err=%q", res.code, res.out, res.err)
+	}
+}
+
 func TestSayLangSwitchTandemFlag(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("shell helper fixture requires POSIX")

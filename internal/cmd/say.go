@@ -439,9 +439,9 @@ func (a sayCommand) Run(ctx context.Context, streams IO, args []string) int {
 			language = "en"
 		}
 	}
-	helper, err := exec.LookPath("we-voice-helper")
+	helper, err := lookupVoiceHelper()
 	if err != nil {
-		outWritef(streams.Stderr, "%s: we-voice-helper not found on PATH (install the voice extension helper)\n", a.label())
+		outWritef(streams.Stderr, "%s: %v\n", a.label(), err)
 		return 1
 	}
 	rootCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)

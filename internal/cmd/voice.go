@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"unicode/utf8"
@@ -193,12 +194,31 @@ type voiceListResult struct {
 	} `json:"voices"`
 }
 
+// lookupVoiceHelper resolves the optional external we-voice-helper on PATH.
+// When it is missing the error names the usual install location or the fix.
+func lookupVoiceHelper() (string, error) {
+	helper, err := exec.LookPath("we-voice-helper")
+	if err == nil {
+		return helper, nil
+	}
+	const prefix = "we-voice-helper not found on PATH"
+	home, herr := os.UserHomeDir()
+	if herr != nil || home == "" {
+		return "", errors.New(prefix + `; install it with "make install-lua-extensions" and add ~/.local/bin to PATH`)
+	}
+	installed := filepath.Join(home, ".local", "bin", "we-voice-helper")
+	if info, statErr := os.Stat(installed); statErr == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o111 != 0 {
+		return "", fmt.Errorf("%s; found %s - add %s to PATH", prefix, installed, filepath.Dir(installed))
+	}
+	return "", errors.New(prefix + `; install it with "make install-lua-extensions" and add ~/.local/bin to PATH`)
+}
+
 // runVoiceHelperJSON runs the local helper voices mode and decodes its JSON.
 func runVoiceHelperJSON(ctx context.Context, args ...string) (voiceListResult, error) {
 	var result voiceListResult
-	helper, err := exec.LookPath("we-voice-helper")
+	helper, err := lookupVoiceHelper()
 	if err != nil {
-		return result, errors.New("we-voice-helper not found on PATH (install the voice extension helper)")
+		return result, err
 	}
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {

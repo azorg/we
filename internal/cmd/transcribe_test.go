@@ -338,7 +338,7 @@ func TestTranscribeHelperNotFound(t *testing.T) {
 	}
 	res := runTranscribeCommand(input)
 	if res.code != 1 || res.out != "" ||
-		!strings.Contains(res.err, "we transcribe: we-voice-helper not found on PATH (install the voice extension helper)") {
+		!strings.Contains(res.err, `we transcribe: we-voice-helper not found on PATH; install it with "make install-lua-extensions" and add ~/.local/bin to PATH`) {
 		t.Fatalf("code=%d out=%q err=%q", res.code, res.out, res.err)
 	}
 }

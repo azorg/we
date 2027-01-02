@@ -241,9 +241,9 @@ func (a transcribeCommand) Run(ctx context.Context, streams IO, args []string) i
 		model = "base"
 	}
 	modelPath, vadPath := transcribeModelPaths(model, settings, home)
-	helper, err := exec.LookPath("we-voice-helper")
+	helper, err := lookupVoiceHelper()
 	if err != nil {
-		outWritef(streams.Stderr, "%s: we-voice-helper not found on PATH (install the voice extension helper)\n", label)
+		outWritef(streams.Stderr, "%s: %v\n", label, err)
 		return 1
 	}
 	rootCtx, stopSignals := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
