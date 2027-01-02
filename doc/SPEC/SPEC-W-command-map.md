@@ -583,8 +583,8 @@ we
 | `terminal.true-color` | `config.yaml:TerminalConfig.TrueColor — string` |
 | `limits.bash-timeout-ms` | `config.yaml:LimitsConfig.BashTimeoutMS — int` |
 | `limits.bash-max-output-bytes` | `config.yaml:LimitsConfig.BashMaxOutputBytes — int` |
-| `limits.read-max-bytes` | `config.yaml:LimitsConfig.ReadMaxBytes — int` |
-| `limits.search-max-lines` | `config.yaml:LimitsConfig.SearchMaxLines — int` |
+| `limits.read-max-bytes` | `config.yaml:LimitsConfig.ReadMaxBytes — int`; бюджет содержимого результата `read` после выбора диапазона; предел чтения для проверки всего файла — максимум из 16 МиБ и действующего бюджета (`REQ-TOOL-007`) |
+| `limits.search-max-lines` | `config.yaml:LimitsConfig.SearchMaxLines — int`; для `grep` — общий предел совпадающих строк на вызов; поиск N+1 не расширяет предел обхода в 5000 элементов (`REQ-TOOL-006`) |
 | `limits.llm-timeout-seconds` | `config.yaml:LimitsConfig.LLMTimeoutSeconds — int` |
 | `limits.extension-timeout-seconds` | `config.yaml:LimitsConfig.ExtensionTimeoutSeconds — int` |
 | `limits.session-max-tokens` | `config.yaml:LimitsConfig.SessionMaxTokens — int` |

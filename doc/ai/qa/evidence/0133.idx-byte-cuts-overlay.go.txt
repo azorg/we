@@ -1,0 +1,237 @@
+// File: "plan133_idx_diag_test.go"
+
+package cmd
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"unicode/utf8"
+
+	"github.com/azorg/we/internal/core"
+	"github.com/azorg/we/internal/llm"
+	"github.com/azorg/we/internal/tools"
+)
+
+const plan133Marker = "...[truncated]"
+
+func plan133Call(t *testing.T, reg *tools.Registry, ws, input string, budget int) tools.Result {
+	t.Helper()
+	ctx := tools.WithLimits(t.Context(), tools.Limits{MaxOutputBytes: budget})
+	got, err := reg.Execute(ctx, ws, "idx", json.RawMessage(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return got
+}
+
+func plan133Want(t *testing.T, got tools.Result, want string, isError bool) {
+	t.Helper()
+	if got.Output != want || got.IsError != isError {
+		t.Fatalf("got (%q, %t), want (%q, %t)", got.Output, got.IsError, want, isError)
+	}
+}
+
+func TestPlan133IdxProviders(t *testing.T) {
+	for _, tc := range []struct {
+		id, suffix, source string
+		line               int
+	}{
+		{"bash", ".sh", "Probe() { :; }\n", 1},
+		{"c-family", ".c", "int Probe(void) { return 0; }\n", 1},
+		{"csharp", ".cs", "class Probe {}\n", 1},
+		{"docs", ".md", "# Probe\n", 1},
+		{"go", ".go", "package probe\nfunc Probe() {}\n", 2},
+		{"js-ts", ".js", "function Probe() {}\n", 1},
+		{"kotlin", ".kt", "fun Probe() {}\n", 1},
+		{"lua", ".lua", "function Probe() end\n", 1},
+		{"python", ".py", "def Probe():\n    pass\n", 1},
+		{"rust", ".rs", "fn Probe() {}\n", 1},
+	} {
+		t.Run(tc.id, func(t *testing.T) {
+			home, ws := setupIndexCapTest(t)
+			copyIdxFacadeExtension(t, home+"/ext", "index-"+tc.id)
+			for _, dir := range []string{"a", "b"} {
+				indexLangWriteFile(t, ws, dir+"/é-probe"+tc.suffix, tc.source)
+			}
+			reg, res := loadIndexToolRegistry(t, ws)
+			if got := strings.Join(res.indexRegistry.IDs(), ","); got != tc.id {
+				t.Fatal(got)
+			}
+			input := `{"action":"refs","query":"Probe","limit":2}`
+			first := fmt.Sprintf("a/é-probe%s:%d", tc.suffix, tc.line)
+			full := first + "\nb" + first[1:]
+			plan133Want(t, plan133Call(t, reg, ws, input, len(full)), full, false)
+			plan133Want(t, plan133Call(t, reg, ws, input, len(first)), first+"\n"+plan133Marker, false)
+			split := plan133Call(t, reg, ws, input, len(first)-1)
+			plan133Want(t, split, strings.TrimSuffix(first, fmt.Sprint(tc.line))+"\n"+plan133Marker, false)
+			unicode := plan133Call(t, reg, ws, input, 3)
+			plan133Want(t, unicode, "a/\xc3\n"+plan133Marker, false)
+			if utf8.ValidString(unicode.Output) {
+				t.Fatal("expected invalid UTF-8")
+			}
+			one := `{"action":"refs","query":"Probe","limit":1}`
+			plan133Want(t, plan133Call(t, reg, ws, one, 65536), first+"\n"+plan133Marker, false)
+			markerCut := plan133Call(t, reg, ws, one, len(first)+1)
+			plan133Want(t, markerCut, first+"\n\n"+plan133Marker, false)
+			const search = `{"action":"search","query":"Probe"}`
+			s := plan133Call(t, reg, ws, search, 65536)
+			if s.IsError || !strings.HasPrefix(s.Output, "a/é-probe") {
+				t.Fatalf("search: %+v", s)
+			}
+			plan133Want(t, plan133Call(t, reg, ws, search, 3), "a/\xc3\n"+plan133Marker, false)
+			plan133Want(t, plan133Call(t, reg, ws, `{"action":"refs","query":"NoSuchProbe"}`, 10), "no matches", false)
+			action := "sym"
+			if tc.id == "docs" {
+				action = "docs"
+			}
+			outline := plan133Call(t, reg, ws, fmt.Sprintf(`{"action":%q,"query":"Probe"}`, action), 65536)
+			file := plan133Call(t, reg, ws, fmt.Sprintf(`{"action":"file","path":%q}`, "a/é-probe"+tc.suffix), 65536)
+			if outline.IsError || file.IsError || !strings.Contains(outline.Output, "a/é-probe") || !strings.Contains(file.Output, "a/é-probe") {
+				t.Fatalf("outline=%+v file=%+v", outline, file)
+			}
+			f := strings.SplitN(file.Output, "\n", 2)[0]
+			n := len(f) - 1
+			plan133Want(t, plan133Call(t, reg, ws, fmt.Sprintf(`{"action":"file","path":%q}`, "a/é-probe"+tc.suffix), n), f[:n]+"\n"+plan133Marker, false)
+			if tc.id == "go" {
+				m := ` {"action":"map","filter":"probe"}`
+				all := plan133Call(t, reg, ws, m, 65536)
+				if all.IsError || !strings.Contains(all.Output, "a") {
+					t.Fatalf("map: %+v", all)
+				}
+				plan133Want(t, plan133Call(t, reg, ws, m, 1), all.Output[:1]+"\n"+plan133Marker, false)
+				t.Logf("map full=%q", all.Output)
+			}
+			prefix := strings.SplitN(outline.Output, "\n", 2)[0]
+			cut := plan133Call(t, reg, ws, fmt.Sprintf(`{"action":%q,"query":"Probe"}`, action), len(prefix)-1)
+			plan133Want(t, cut, prefix[:len(prefix)-1]+"\n"+plan133Marker, false)
+			t.Logf("exact=%d refs=%q split=%q unicode=%q outline_first=%q file_first=%q", len(full), full, split.Output, unicode.Output, strings.SplitN(outline.Output, "\n", 2)[0], strings.SplitN(file.Output, "\n", 2)[0])
+		})
+	}
+}
+
+func TestPlan133IdxPartial(t *testing.T) {
+	home, ws := setupIndexCapTest(t)
+	for _, id := range []string{"go", "docs"} {
+		copyIdxFacadeExtension(t, home+"/ext", "index-"+id)
+	}
+	indexLangWriteFile(t, ws, "a.md", "# Probe\n\nProbe\n")
+	indexLangWriteFile(t, ws, "cut.md", docsPartialSource)
+	indexLangWriteFile(t, ws, "b.go", "package probe\nfunc Probe() {}\n")
+	indexLangWriteFile(t, ws, "broken.go", "package probe\nfunc broken() {\n")
+	reg, _ := loadIndexToolRegistry(t, ws)
+	missing := plan133Call(t, reg, ws, `{"action":"stats"}`, 65536)
+	t.Logf("stats before queries=%q", missing.Output)
+	for _, action := range []string{"refs", "search"} {
+		input := fmt.Sprintf(`{"action":%q,"query":"Probe","limit":20}`, action)
+		full := plan133Call(t, reg, ws, input, 65536)
+		data, tail, found := strings.Cut(full.Output, "\npartial: docs: partial")
+		sep := "\npartial: docs: partial" + tail
+		if full.IsError || !found || !strings.Contains(sep, "\npartial: go: partial") {
+			t.Fatalf("%s: %+v", action, full)
+		}
+		for _, n := range []int{len(data), len(data) + len("\npartial: docs:"), 1} {
+			got := plan133Call(t, reg, ws, input, n)
+			plan133Want(t, got, full.Output[:n]+"\n"+plan133Marker, false)
+			t.Logf("%s budget=%d bytes=%d out=%q", action, n, len(got.Output), got.Output)
+		}
+		t.Logf("%s exact=%d full=%q", action, len(full.Output), full.Output)
+		plan133Want(t, plan133Call(t, reg, ws, input, len(full.Output)), full.Output, false)
+		n1 := fmt.Sprintf(`{"action":%q,"query":"Probe","limit":1}`, action)
+		row := plan133Call(t, reg, ws, n1, 65536)
+		mark := strings.Index(row.Output, sep)
+		if row.IsError || mark < 0 || !strings.HasSuffix(row.Output[:mark], "\n"+plan133Marker) {
+			t.Fatalf("record cut: %+v", row)
+		}
+		both := plan133Call(t, reg, ws, n1, mark)
+		plan133Want(t, both, row.Output[:mark]+"\n"+plan133Marker, false)
+		t.Logf("%s limit=1 budget=%d both=%q", action, mark, both.Output)
+	}
+	noHits := `{"action":"refs","query":"NoSuchProbe"}`
+	plan133Want(t, plan133Call(t, reg, ws, noHits, 65536), "no matches\npartial: docs: partial\npartial: go: partial", false)
+	plan133Want(t, plan133Call(t, reg, ws, noHits, 10), "no matches\n"+plan133Marker, false)
+	input := `{"action":"sym","query":"Probe"}`
+	fail := plan133Call(t, reg, ws, input, 1)
+	if !fail.IsError || !strings.Contains(fail.Output, "docs: partial") || !strings.Contains(fail.Output, "go: partial") {
+		t.Fatalf("structural: %+v", fail)
+	}
+	t.Logf("structural budget=1 isError=%t out=%q", fail.IsError, fail.Output)
+	stats := `{"action":"stats"}`
+	full := plan133Call(t, reg, ws, stats, 65536)
+	first := strings.Index(full.Output, "\n")
+	if first < 0 || !strings.Contains(full.Output, "docs: status=complete state=fresh") || !strings.Contains(full.Output, "go: status=complete state=fresh") {
+		t.Fatalf("stats: %+v", full)
+	}
+	cut := plan133Call(t, reg, ws, stats, first+7)
+	plan133Want(t, cut, full.Output[:first+7]+"\n"+plan133Marker, false)
+	t.Logf("stats cut=%q (both fresh status lines in full)", cut.Output)
+	code, text, stderr := runIdxFacade(t, "", "refs", "Probe", "--root", ws)
+	if code != 0 || stderr != "" || !strings.Contains(text, "partial: docs: partial") || !strings.Contains(text, "partial: go: partial") {
+		t.Fatalf("CLI refs: %d %q %q", code, text, stderr)
+	}
+	code, text, stderr = runIdxFacade(t, "", "refs", "Probe", "--root", ws, "--json")
+	if code != 0 || stderr != "" || !strings.Contains(text, `"status":"partial"`) || !strings.Contains(text, `"message":"docs: partial`) || !strings.Contains(text, `go: partial`) {
+		t.Fatalf("CLI JSON: %d %q %q", code, text, stderr)
+	}
+	mcp := `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"refs","arguments":{"query":"Probe"}}}` + "\n"
+	code, text, stderr = runIdxFacade(t, mcp, "mcp", "--root", ws)
+	if code != 0 || stderr != "" || !strings.Contains(text, `"isError":false`) || !strings.Contains(text, `partial: docs: partial`) || !strings.Contains(text, `partial: go: partial`) {
+		t.Fatalf("MCP: %d %q %q", code, text, stderr)
+	}
+	t.Log("small CLI text, CLI JSON and MCP controls retain both providers")
+}
+
+// plan133Client supplies a tool call and captures the next model request offline.
+type plan133Client struct {
+	requests []llm.Request
+	input    string
+}
+
+func (c *plan133Client) Messages(_ context.Context, req llm.Request) (*llm.Response, error) {
+	c.requests = append(c.requests, req)
+	if len(c.requests) == 1 {
+		return &llm.Response{Content: []llm.ContentBlock{{Type: "tool_use", ID: "c1", Name: "idx", Input: json.RawMessage(c.input)}}}, nil
+	}
+	return &llm.Response{Content: []llm.ContentBlock{{Type: "text", Text: "done"}}}, nil
+}
+
+func TestPlan133IdxModelCut(t *testing.T) {
+	home, ws := setupIndexCapTest(t)
+	copyIdxFacadeExtension(t, home+"/ext", "index-docs")
+	const dir = "fixture"
+	for i := 0; i < 100; i++ {
+		indexLangWriteFile(t, ws, fmt.Sprintf("%s/%03d-%s.md", dir, i, strings.Repeat("a", 170)), "# Probe\n")
+	}
+	indexLangWriteFile(t, ws, "z-broken.md", docsPartialSource)
+	reg, _ := loadIndexToolRegistry(t, ws)
+	input := `{"action":"refs","query":"Probe","limit":100}`
+	adapter := plan133Call(t, reg, ws, input, 0)
+	const coreCap = 16 * 1024
+	if adapter.IsError || len(adapter.Output) <= coreCap || len(adapter.Output) >= 65536 || !strings.Contains(adapter.Output, "\npartial: docs: partial") || adapter.Output[coreCap] == '\n' || adapter.Output[coreCap-1] == '\n' {
+		t.Fatalf("adapter: bytes=%d error=%t", len(adapter.Output), adapter.IsError)
+	}
+	client := &plan133Client{input: input}
+	if _, err := core.Run(t.Context(), core.Options{WorkDir: ws, Model: "probe", Mode: core.PermissionFullAccess, Client: client, Registry: reg}, "probe index"); err != nil {
+		t.Fatal(err)
+	}
+	if len(client.requests) != 2 {
+		t.Fatalf("requests=%d", len(client.requests))
+	}
+	for _, msg := range client.requests[1].Messages {
+		blocks, _ := msg.Content.([]llm.ContentBlock)
+		for _, b := range blocks {
+			if b.Type != "tool_result" {
+				continue
+			}
+			plan133Want(t, tools.Result{Output: b.Content, IsError: b.IsError}, adapter.Output[:coreCap]+"\n"+plan133Marker, false)
+			lines := strings.Split(b.Content, "\n")
+			t.Logf("adapter=%d bytes; model=%d bytes; whole=%d split_tail_bytes=%d split_tail_prefix=%q suffix=%q; partial lost", len(adapter.Output), len(b.Content), len(lines)-2, len(lines[len(lines)-2]), lines[len(lines)-2][:12], lines[len(lines)-1])
+			return
+		}
+	}
+	t.Fatal("tool result not found")
+}
+
+// EOF: "plan133_idx_diag_test.go"

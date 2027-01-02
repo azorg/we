@@ -427,3 +427,9 @@ AC-IDX-011	PASS	`internal/idx`, `internal/ext-idx`, встроенный инс�
 AC-IDX-012	PASS	Документация RU+EN обновлена (руководства, FAQ, handbook, man, глоссарий); `make check` PASS (`we 0.0.2+923b086`: doc-ids, trace, arch, code-docrefs, blanklines, secdev, safe-go-scan errors=0, index-check, go-check, coverage 61 пакет ≥80%, lint 0, gosec ok, govulncheck); `make test-race` PASS (64 пакета); `make windows-check` PASS (кросс-сборка, `wine-smoke` с `TestWindowsMCPStdio`, `wine-tui`); остатки см. QA-0137 §5	QA-0137, PLAN-0127 S7
 REQ-MINILLM-079	PASS	Компактный профиль `we/minillm` без AGENTS.md/навыков/инструментов: `TestRunMinillmCompactProfile`, `TestMinillm*`, QA-0130 (ПРОВЕДЁН, живой прогон 0.6B)	PLAN-0128 S10
 REQ-MINILLM-083	PASS	Краткая справка о `we` в компактном профиле: `TestSystemPromptCompactSelfHelp`, `TestRunMinillmCompactSelfHelp`, QA-0132 (ПРОВЕДЁН), QA-0133	PLAN-0128 S11
+REQ-TOOL-006	PLANNED	`AC-TOOL-003`: глобальный N/N+1 в пределах 5000 элементов; исходное воспроизведение BUG-0214, не приёмка	D-333, PLAN-0133
+AC-TOOL-003	PLANNED	Регресс `internal/tools`: точный префикс, фильтры, `path`, остановка, граница 5000 элементов и контроль `find`	BUG-0214
+REQ-TOOL-007	PLANNED	`AC-TOOL-004`: диапазон до отсечки, проверка всего файла в `max(16 МиБ, MaxReadBytes)` и явный отказ сверх предела; исходное воспроизведение BUG-0215, не приёмка	D-333, PLAN-0133
+AC-TOOL-004	PLANNED	Регресс `internal/tools`: диапазоны, обе границы бюджета, отказ даже для раннего диапазона, UTF-8, EOF, права и проверка всего файла	BUG-0215
+REQ-IDX-021	PLANNED	`AC-IDX-013`: приоритет диагностики `partial` в итоговых 16 КиБ и целые строки; исходное воспроизведение не является приёмкой	D-333, PLAN-0133, BUG-0216, BUG-0217
+AC-IDX-013	PLANNED	Тест адаптера и передачи модели: итоговые байты, целые строки, явная неполнота нескольких провайдеров при пропуске деталей и структурный отказ; контроль фасада/CLI/MCP	PLAN-0133, BUG-0216, BUG-0217
