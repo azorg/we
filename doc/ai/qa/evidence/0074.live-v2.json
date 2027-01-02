@@ -1,0 +1,179 @@
+{
+  "api": {
+    "chat_completions_post": true,
+    "chat_request_schema": true,
+    "root_tokenize_post": true,
+    "versioned_tokenize": false
+  },
+  "cells": [
+    {
+      "arm": "A",
+      "completion_requests": 15,
+      "input_tokens": 42854,
+      "operations": {
+        "list": 1,
+        "read": 8,
+        "search": 6
+      },
+      "order": "AC",
+      "output_tokens": 634,
+      "seconds": 28.388,
+      "source_lines": 138,
+      "status": "reply_budget",
+      "task": "go-menu",
+      "tokenize_requests": 15,
+      "tool_bytes": 11980,
+      "tool_calls": 15,
+      "tool_errors": 4,
+      "truncations": 6,
+      "usage_parity_confirmed": 15
+    },
+    {
+      "arm": "C",
+      "completion_requests": 17,
+      "input_tokens": 35091,
+      "operations": {
+        "list": 1,
+        "read": 11,
+        "search": 2,
+        "structure": 3
+      },
+      "order": "AC",
+      "output_tokens": 728,
+      "seconds": 32.348,
+      "source_lines": 152,
+      "status": "reply_budget",
+      "task": "go-menu",
+      "tokenize_requests": 17,
+      "tool_bytes": 11998,
+      "tool_calls": 17,
+      "tool_errors": 8,
+      "truncations": 4,
+      "usage_parity_confirmed": 17
+    },
+    {
+      "arm": "C",
+      "completion_requests": 11,
+      "input_tokens": 34749,
+      "operations": {
+        "read": 9,
+        "structure": 2
+      },
+      "order": "CA",
+      "output_tokens": 540,
+      "seconds": 22.326,
+      "source_lines": 143,
+      "status": "reply_budget",
+      "task": "go-sourcebox",
+      "tokenize_requests": 11,
+      "tool_bytes": 11991,
+      "tool_calls": 11,
+      "tool_errors": 5,
+      "truncations": 3,
+      "usage_parity_confirmed": 11
+    }
+  ],
+  "controls": [
+    {
+      "arm": "A",
+      "completion_requests": 2,
+      "expected_path": true,
+      "input_tokens": 793,
+      "operations": {
+        "list": 1
+      },
+      "output_tokens": 16,
+      "seconds": 3.024,
+      "source_lines": 0,
+      "status": "finished",
+      "tokenize_requests": 2,
+      "tool_bytes": 47,
+      "tool_calls": 1,
+      "tool_errors": 0,
+      "truncations": 0,
+      "usage_parity_confirmed": 2
+    },
+    {
+      "arm": "C",
+      "completion_requests": 2,
+      "expected_path": true,
+      "input_tokens": 1001,
+      "operations": {
+        "structure": 1
+      },
+      "output_tokens": 35,
+      "seconds": 3.557,
+      "source_lines": 0,
+      "status": "finished",
+      "tokenize_requests": 2,
+      "tool_bytes": 83,
+      "tool_calls": 1,
+      "tool_errors": 0,
+      "truncations": 0,
+      "usage_parity_confirmed": 2
+    }
+  ],
+  "freeze_sha256": "871e3918cee3a84de27e2e2eb0971bede7893f05d4678d979668c0ad925ef2ae",
+  "index": {
+    "c-argv": {
+      "cold_ms": 66.827,
+      "rows": 104,
+      "sha256": "d9a9708402ac7cd854204b2f68aca37536eb0b00830151398186b49571bb0089",
+      "warm_extract_ms": 54.028
+    },
+    "c-linear": {
+      "cold_ms": 45.47,
+      "rows": 43,
+      "sha256": "91c05b07ad64904d22b0e60c9182626b67b6f51598311e67c07576b089d935c2",
+      "warm_extract_ms": 51.695
+    },
+    "go-menu": {
+      "cold_ms": 61.681,
+      "rows": 107,
+      "sha256": "13a0a52075b0b79e009d27e3393c5672f5ec007c3d5385310f181ebdcbd15189",
+      "warm_extract_ms": 64.405
+    },
+    "go-sourcebox": {
+      "cold_ms": 53.618,
+      "rows": 89,
+      "sha256": "886ed3dd1b1582e3d94b05e29e04c2bf816dbd2c7103a88e4d0f0f6b150f0a08",
+      "warm_extract_ms": 75.841
+    },
+    "lua-fence": {
+      "cold_ms": 52.826,
+      "rows": 61,
+      "sha256": "b6200c05ce58a9820a6f312d25e38bcb5e8e25a5c0b4db91bc2898ca9cf9ed27",
+      "warm_extract_ms": 48.095
+    },
+    "lua-todo": {
+      "cold_ms": 40.968,
+      "rows": 38,
+      "sha256": "b438363fe6464b9d2f61f413b70caa0d67d1b476dcb15eb08995a6b195436628",
+      "warm_extract_ms": 34.931
+    },
+    "rust-casts": {
+      "cold_ms": 46.99,
+      "rows": 106,
+      "sha256": "4aa9e663d1e1fde09b64d7be8c2ae7e0838a1c95b8784300a5bb0a2cfa72b415",
+      "warm_extract_ms": 39.085
+    },
+    "rust-delay": {
+      "cold_ms": 46.03,
+      "rows": 178,
+      "sha256": "e0ccfff66cec18ade3b9dc372489409d923948bf2474bd6c5fe1e80e2b1924e1",
+      "warm_extract_ms": 41.258
+    }
+  },
+  "offline_tests": [
+    "mediator_test.py",
+    "live_test.py",
+    "live_v2_test.py"
+  ],
+  "operator": "rs74-live/v2",
+  "planned_cells": 16,
+  "stage": "paired_cells",
+  "started_utc": "2027-01-01T23:53:01.572760+00:00",
+  "state": "blocked",
+  "study": "RS-0074",
+  "version": "rs0074-native-v2"
+}

@@ -1,0 +1,467 @@
+{
+  "api": {
+    "chat_completions_post": true,
+    "chat_request_schema": true,
+    "root_tokenize_post": true,
+    "versioned_tokenize": false
+  },
+  "blocker": "CalledProcessError",
+  "cells": [
+    {
+      "arm": "A",
+      "completion_requests": 18,
+      "input_tokens": 40600,
+      "operations": {
+        "list": 1,
+        "read": 17
+      },
+      "order": "AC",
+      "output_tokens": 895,
+      "seconds": 35.9,
+      "source_lines": 116,
+      "status": "generation_call_limit",
+      "task": "lua-todo",
+      "tokenize_requests": 18,
+      "tool_bytes": 11926,
+      "tool_calls": 18,
+      "tool_errors": 4,
+      "truncations": 1,
+      "usage_parity_confirmed": 18
+    },
+    {
+      "arm": "C",
+      "completion_requests": 5,
+      "input_tokens": 13184,
+      "operations": {
+        "list": 1,
+        "read": 7
+      },
+      "order": "AC",
+      "output_tokens": 386,
+      "seconds": 9.222,
+      "source_lines": 125,
+      "status": "reply_budget",
+      "task": "lua-todo",
+      "tokenize_requests": 5,
+      "tool_bytes": 11987,
+      "tool_calls": 8,
+      "tool_errors": 3,
+      "truncations": 4,
+      "usage_parity_confirmed": 5
+    },
+    {
+      "arm": "C",
+      "completion_requests": 8,
+      "input_tokens": 19993,
+      "operations": {
+        "read": 4,
+        "search": 3,
+        "structure": 1
+      },
+      "order": "CA",
+      "output_tokens": 320,
+      "seconds": 15.336,
+      "source_lines": 115,
+      "status": "reply_budget",
+      "task": "lua-fence",
+      "tokenize_requests": 8,
+      "tool_bytes": 11973,
+      "tool_calls": 8,
+      "tool_errors": 1,
+      "truncations": 3,
+      "usage_parity_confirmed": 8
+    },
+    {
+      "arm": "A",
+      "completion_requests": 11,
+      "input_tokens": 22337,
+      "operations": {
+        "list": 1,
+        "read": 6,
+        "search": 4
+      },
+      "order": "CA",
+      "output_tokens": 503,
+      "seconds": 18.913,
+      "source_lines": 119,
+      "status": "reply_budget",
+      "task": "lua-fence",
+      "tokenize_requests": 11,
+      "tool_bytes": 11986,
+      "tool_calls": 11,
+      "tool_errors": 3,
+      "truncations": 4,
+      "usage_parity_confirmed": 11
+    },
+    {
+      "arm": "A",
+      "completion_requests": 18,
+      "input_tokens": 60044,
+      "operations": {
+        "list": 1,
+        "read": 13,
+        "search": 4
+      },
+      "order": "AC",
+      "output_tokens": 856,
+      "seconds": 33.328,
+      "source_lines": 147,
+      "status": "reply_budget",
+      "task": "c-argv",
+      "tokenize_requests": 18,
+      "tool_bytes": 11987,
+      "tool_calls": 18,
+      "tool_errors": 8,
+      "truncations": 4,
+      "usage_parity_confirmed": 18
+    },
+    {
+      "arm": "C",
+      "citations": 5,
+      "completion_requests": 8,
+      "fields": 5,
+      "format": true,
+      "full": true,
+      "grounded": 5,
+      "input_tokens": 14676,
+      "operations": {
+        "list": 1,
+        "read": 6,
+        "structure": 1
+      },
+      "order": "AC",
+      "output_tokens": 540,
+      "seconds": 15.377,
+      "source_lines": 105,
+      "status": "finished",
+      "structure_before_read": 3,
+      "task": "c-argv",
+      "tokenize_requests": 8,
+      "tool_bytes": 8151,
+      "tool_calls": 8,
+      "tool_errors": 3,
+      "traced_full": true,
+      "traced_grounded": 5,
+      "truncations": 1,
+      "usage_parity_confirmed": 8,
+      "values": 5
+    },
+    {
+      "arm": "C",
+      "completion_requests": 10,
+      "input_tokens": 31914,
+      "operations": {
+        "list": 1,
+        "read": 5,
+        "search": 2,
+        "structure": 2
+      },
+      "order": "CA",
+      "output_tokens": 387,
+      "seconds": 17.122,
+      "source_lines": 111,
+      "status": "reply_budget",
+      "task": "c-linear",
+      "tokenize_requests": 10,
+      "tool_bytes": 11976,
+      "tool_calls": 10,
+      "tool_errors": 2,
+      "truncations": 5,
+      "usage_parity_confirmed": 10
+    },
+    {
+      "arm": "A",
+      "completion_requests": 12,
+      "input_tokens": 21111,
+      "operations": {
+        "list": 1,
+        "read": 11
+      },
+      "order": "CA",
+      "output_tokens": 595,
+      "seconds": 21.772,
+      "source_lines": 133,
+      "status": "reply_budget",
+      "task": "c-linear",
+      "tokenize_requests": 12,
+      "tool_bytes": 11980,
+      "tool_calls": 12,
+      "tool_errors": 6,
+      "truncations": 3,
+      "usage_parity_confirmed": 12
+    },
+    {
+      "arm": "A",
+      "completion_requests": 18,
+      "input_tokens": 46338,
+      "operations": {
+        "list": 1,
+        "read": 3,
+        "search": 14
+      },
+      "order": "AC",
+      "output_tokens": 977,
+      "seconds": 32.439,
+      "source_lines": 72,
+      "status": "generation_call_limit",
+      "task": "rust-delay",
+      "tokenize_requests": 18,
+      "tool_bytes": 7416,
+      "tool_calls": 18,
+      "tool_errors": 2,
+      "truncations": 1,
+      "usage_parity_confirmed": 18
+    },
+    {
+      "arm": "C",
+      "completion_requests": 12,
+      "input_tokens": 33277,
+      "operations": {
+        "list": 1,
+        "read": 9,
+        "structure": 2
+      },
+      "order": "AC",
+      "output_tokens": 570,
+      "seconds": 21.219,
+      "source_lines": 123,
+      "status": "reply_budget",
+      "task": "rust-delay",
+      "tokenize_requests": 12,
+      "tool_bytes": 11999,
+      "tool_calls": 12,
+      "tool_errors": 4,
+      "truncations": 5,
+      "usage_parity_confirmed": 12
+    },
+    {
+      "arm": "C",
+      "completion_requests": 8,
+      "input_tokens": 20325,
+      "operations": {
+        "read": 7,
+        "structure": 1
+      },
+      "order": "CA",
+      "output_tokens": 411,
+      "seconds": 15.4,
+      "source_lines": 115,
+      "status": "reply_budget",
+      "task": "rust-casts",
+      "tokenize_requests": 8,
+      "tool_bytes": 11983,
+      "tool_calls": 8,
+      "tool_errors": 3,
+      "truncations": 4,
+      "usage_parity_confirmed": 8
+    },
+    {
+      "arm": "A",
+      "completion_requests": 5,
+      "input_tokens": 3830,
+      "operations": {
+        "list": 1,
+        "read": 3,
+        "search": 1
+      },
+      "order": "CA",
+      "output_tokens": 207,
+      "seconds": 20.144,
+      "source_lines": 51,
+      "status": "protocol_failure",
+      "task": "rust-casts",
+      "tokenize_requests": 6,
+      "tool_bytes": 3727,
+      "tool_calls": 5,
+      "tool_errors": 2,
+      "truncations": 1,
+      "usage_parity_confirmed": 5
+    }
+  ],
+  "controls": [
+    {
+      "arm": "A",
+      "completion_requests": 2,
+      "expected_path": true,
+      "input_tokens": 793,
+      "operations": {
+        "list": 1
+      },
+      "output_tokens": 16,
+      "seconds": 3.871,
+      "source_lines": 0,
+      "status": "finished",
+      "tokenize_requests": 2,
+      "tool_bytes": 47,
+      "tool_calls": 1,
+      "tool_errors": 0,
+      "truncations": 0,
+      "usage_parity_confirmed": 2
+    },
+    {
+      "arm": "C",
+      "completion_requests": 2,
+      "expected_path": true,
+      "input_tokens": 1001,
+      "operations": {
+        "structure": 1
+      },
+      "output_tokens": 35,
+      "seconds": 3.219,
+      "source_lines": 0,
+      "status": "finished",
+      "tokenize_requests": 2,
+      "tool_bytes": 83,
+      "tool_calls": 1,
+      "tool_errors": 0,
+      "truncations": 0,
+      "usage_parity_confirmed": 2
+    }
+  ],
+  "ended_utc": "2027-01-02T00:07:48.236122+00:00",
+  "excluded_cells": [
+    {
+      "arm": "A",
+      "disposition": "historical_record",
+      "order": "AC",
+      "status": "reply_budget",
+      "task": "go-menu"
+    },
+    {
+      "arm": "C",
+      "disposition": "historical_record",
+      "order": "AC",
+      "status": "reply_budget",
+      "task": "go-menu"
+    },
+    {
+      "arm": "C",
+      "disposition": "historical_record",
+      "order": "CA",
+      "status": "reply_budget",
+      "task": "go-sourcebox"
+    },
+    {
+      "arm": "A",
+      "disposition": "unconfirmed_possible_in_flight",
+      "order": "CA",
+      "task": "go-sourcebox"
+    }
+  ],
+  "freeze_sha256": "01000572b3e70b98286c0e9ff97e1118bc10c9a12aff7b9fc6003fbfcfa5bc15",
+  "index": {
+    "c-argv": {
+      "cold_ms": 72.176,
+      "rows": 104,
+      "sha256": "d9a9708402ac7cd854204b2f68aca37536eb0b00830151398186b49571bb0089",
+      "warm_extract_ms": 58.214
+    },
+    "c-linear": {
+      "cold_ms": 50.395,
+      "rows": 43,
+      "sha256": "91c05b07ad64904d22b0e60c9182626b67b6f51598311e67c07576b089d935c2",
+      "warm_extract_ms": 57.02
+    },
+    "go-menu": {
+      "cold_ms": 70.11,
+      "rows": 107,
+      "sha256": "13a0a52075b0b79e009d27e3393c5672f5ec007c3d5385310f181ebdcbd15189",
+      "warm_extract_ms": 70.47
+    },
+    "go-sourcebox": {
+      "cold_ms": 59.283,
+      "rows": 89,
+      "sha256": "886ed3dd1b1582e3d94b05e29e04c2bf816dbd2c7103a88e4d0f0f6b150f0a08",
+      "warm_extract_ms": 83.043
+    },
+    "lua-fence": {
+      "cold_ms": 58.496,
+      "rows": 61,
+      "sha256": "b6200c05ce58a9820a6f312d25e38bcb5e8e25a5c0b4db91bc2898ca9cf9ed27",
+      "warm_extract_ms": 55.332
+    },
+    "lua-todo": {
+      "cold_ms": 46.179,
+      "rows": 38,
+      "sha256": "b438363fe6464b9d2f61f413b70caa0d67d1b476dcb15eb08995a6b195436628",
+      "warm_extract_ms": 39.025
+    },
+    "rust-casts": {
+      "cold_ms": 49.743,
+      "rows": 106,
+      "sha256": "4aa9e663d1e1fde09b64d7be8c2ae7e0838a1c95b8784300a5bb0a2cfa72b415",
+      "warm_extract_ms": 42.46
+    },
+    "rust-delay": {
+      "cold_ms": 52.42,
+      "rows": 178,
+      "sha256": "e0ccfff66cec18ade3b9dc372489409d923948bf2474bd6c5fe1e80e2b1924e1",
+      "warm_extract_ms": 42.218
+    }
+  },
+  "interrupted_report_sha256": "2435f3cb4e61fedb9b6a4e915834b1bd64daff82a7e6dfcf8e7994b04c15caeb",
+  "offline_tests": [
+    "mediator_test.py",
+    "live_test.py",
+    "live_v2_test.py"
+  ],
+  "operator": "rs74-live/complete",
+  "original_planned_cells": 16,
+  "planned_cells": 12,
+  "schedule": [
+    [
+      "lua-todo",
+      "AC"
+    ],
+    [
+      "lua-fence",
+      "CA"
+    ],
+    [
+      "c-argv",
+      "AC"
+    ],
+    [
+      "c-linear",
+      "CA"
+    ],
+    [
+      "rust-delay",
+      "AC"
+    ],
+    [
+      "rust-casts",
+      "CA"
+    ]
+  ],
+  "stage": "paired_cells",
+  "started_utc": "2027-01-02T00:03:14.812803+00:00",
+  "state": "blocked",
+  "study": "RS-0074",
+  "summary": {
+    "A": {
+      "attempted": 6,
+      "finished": 0,
+      "planned": 6,
+      "stops": {
+        "generation_call_limit": 2,
+        "protocol_failure": 1,
+        "reply_budget": 3
+      },
+      "traced_full": 0,
+      "unattempted": 0
+    },
+    "C": {
+      "attempted": 6,
+      "finished": 1,
+      "planned": 6,
+      "stops": {
+        "reply_budget": 5
+      },
+      "traced_full": 1,
+      "unattempted": 0
+    }
+  },
+  "v2_freeze_sha256": "871e3918cee3a84de27e2e2eb0971bede7893f05d4678d979668c0ad925ef2ae",
+  "version": "rs0074-native-v2-continuation"
+}

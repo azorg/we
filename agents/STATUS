@@ -1,1 +1,1 @@
-DONE rs74-live 2027-01-01T23:23:28Z RS-0073 resident/churn verified; RS-0074 mediator tests, live blocked on tokenizer
+DONE rs74-host 2027-01-02T00:16:56Z RS-0074: токенизация проверена; живая серия без полных пар; make check PASS

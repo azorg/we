@@ -1,0 +1,38 @@
+{
+  "api": {
+    "chat_completions_post": true,
+    "chat_request_schema": true,
+    "root_tokenize_post": true,
+    "versioned_tokenize": false
+  },
+  "arm": "C",
+  "completion_requests": 1,
+  "ended_utc": "2027-01-01T23:50:10.102203+00:00",
+  "operator": "rs74-live/v2",
+  "shape": {
+    "calls_with_exact_native_fields": 1,
+    "content_nonempty": true,
+    "content_type": "string",
+    "finish_reason": "tool_calls",
+    "known_message_fields": {
+      "content": "string",
+      "function_call": "null",
+      "reasoning": "null",
+      "reasoning_content": "absent",
+      "refusal": "null",
+      "role": "string",
+      "tool_calls": "array"
+    },
+    "other_message_field_count": 1,
+    "tool_call_count": 1,
+    "tool_calls_type": "array"
+  },
+  "started_utc": "2027-01-01T23:50:06.072922+00:00",
+  "state": "observed",
+  "study": "RS-0074",
+  "synthetic_only": true,
+  "tokenize_requests": 1,
+  "usage_parity_confirmed": 1,
+  "v1_freeze_sha256": "68cb26c13d9e92e77c0cdfdc296a2fe4cd9e4b25bd2344add29481bea0f6faed",
+  "v1_shape_gate": "unsupported_native_tool_turn"
+}

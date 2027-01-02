@@ -1,0 +1,64 @@
+{
+  "study": "RS-0074",
+  "operator": "rs74-host/probe",
+  "model": "local-llm",
+  "pin": "verified",
+  "transport": "cssh_loopback",
+  "openapi": {
+    "root_tokenize_post": true,
+    "versioned_tokenize": false,
+    "chat_request_schema": true,
+    "chat_completions_post": true
+  },
+  "exact_model_inventory": true,
+  "diagnostics": {
+    "pinned_listener_root_tokenize_http_status_with_explicit_model": 404,
+    "direct_root_tokenize_http_status_with_explicit_model": 404,
+    "direct_root_tokenize_explicit_model_not_found": true
+  },
+  "utc": "2027-01-01T23:34:14.292517+00:00",
+  "revision": "c9fae6ffe06aa69153fa3640497131101e21738e",
+  "helper_sha256": "569fe55709a15129b1b5e6ed6c2a115e0e577e081bb5b4d2f4f8651adfeff011",
+  "binary_sha256": "215cc01d853bb7d1c2ba03f572e5a58a80cf275c2f5119c4455b677f198c9184",
+  "settings": {
+    "enable_thinking": false,
+    "include_reasoning": false,
+    "max_tokens": 1,
+    "stream": false,
+    "temperature": 0,
+    "sequential": true,
+    "proxy": false,
+    "auth": false,
+    "tokenizer_default_model": true,
+    "add_generation_prompt": true,
+    "continue_final_message": false,
+    "add_special_tokens": false
+  },
+  "tokenize_route": "POST /tokenize",
+  "usage_route": "POST /v1/chat/completions",
+  "cases": {
+    "plain_chat_control": {
+      "tokenize_count": 42,
+      "usage_prompt_tokens": 42,
+      "delta": 0,
+      "reasoning_fields_empty": true
+    },
+    "schema_only_control": {
+      "tokenize_count": 194,
+      "usage_prompt_tokens": 194,
+      "delta": 0,
+      "reasoning_fields_empty": true
+    },
+    "full_tool_chat": {
+      "tokenize_count": 239,
+      "usage_prompt_tokens": 239,
+      "delta": 0,
+      "reasoning_fields_empty": true
+    }
+  },
+  "controls": {
+    "schema_delta": 152,
+    "tool_turn_delta": 45
+  },
+  "exact_match": true
+}
