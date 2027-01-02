@@ -106,4 +106,4 @@
 | 0130 | [0130.plan-lua-api-manual-completeness.md](0130.plan-lua-api-manual-completeness.md) | Полнота руководства `extensions.{ru,en}.md` по Lua API (SPEC-X): справочник всех публичных имён, гейт `TestLuaAPISpecManualCompleteness`, `REQ-EXT-074`, `AC-EXT-27` | ВЫПОЛНЕНО | 2026-12-31 |
 | 0131 | [0131.plan-voice-windows-native.md](0131.plan-voice-windows-native.md) | BL-0008: нативный Windows для голосового контура `extensions/voice` — проект плана (RS-0069: 12 блокеров, развилки, W0–W5); работы не начаты | ПРОЕКТ (ЧЕРНОВИК) | 2027-01-01 |
 | 0132 | [0132.plan-lua-multifile-and-sql-layer.md](0132.plan-lua-multifile-and-sql-layer.md) | Многофайловые Lua-расширения (песочный `require`, `REQ-EXT-075`, `AC-EXT-28`) и вынос SQL-слоя девяти index-провайдеров в `store.lua` (`D-331`, ADR-0095) | ВЫПОЛНЕНО | 2027-01-01 |
-| 0133 | [PLAN-0133](0133.plan-navigation-output.md) | Лимиты поиска и адресация строк: BUG-0214–0217 | В РАБОТЕ | 2027-01-02 |
+| 0133 | [PLAN-0133](0133.plan-navigation-output.md) | Лимиты поиска и адресация строк: BUG-0214–0218 | ВЫПОЛНЕНО технически | 2027-01-02 |

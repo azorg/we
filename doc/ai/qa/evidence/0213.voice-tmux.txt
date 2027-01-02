@@ -1,0 +1,38 @@
+BUG-0213 — очный регресс TUI и контроль пакета, 2027-01-02
+Исполнитель: plan133/voice. Linux x86_64, Go 1.27.5, tmux 3.5a, Lua 5.1.5.
+ДО: 48b70f891bfa0f11b4ce2e4ecce2946ad0c539a9 (родитель исправления 4d54ffdf).
+ПОСЛЕ: 4000a449ba6780f80a960dd4a2717dfaca78f07b, дерево 63db62cf9abd976d4362729c7320d2d0253ff4de. HEAD и origin/develop совпали; в реализации, тестах и зависимостях проверяемого объекта изменений поверх снимка не было.
+
+1. Сборка и команды smoke
+Два отдельных каталога из git archive соответствующей ревизии. В каждом: GOPROXY=off GOSUMDB=off CGO_ENABLED=0 <Go 1.27.5>/bin/go build -o bin/we ./cmd/we.
+Изолированный сценарий: 0213.voice-smoke.py; из корня репозитория:
+  python3 doc/ai/qa/evidence/0213.voice-smoke.py <архив ДО> before
+  python3 doc/ai/qa/evidence/0213.voice-smoke.py <архив ПОСЛЕ> default
+  python3 doc/ai/qa/evidence/0213.voice-smoke.py <архив ПОСЛЕ> remap
+Для каждого прогона: отдельный сокет tmux (без пользовательского конфига), отдельные HOME, XDG, WE_AGENT_DIR, workspace и память сессии (--no-session). Установлены неизменённые manifest.yaml и main.lua из своего архива. PATH приложения содержит только отключённый we-voice-helper (пишет маркер и выходит 99; реальный помощник не скопирован). Окно и pane проверены: 80x24.
+Mock Anthropic слушает только 127.0.0.1, держит единственный POST до окончания клавиатурных проверок, затем отдаёт неразмеченный финал BUG-0213-MOCK-FINAL. Локальные пробы обнаружения модели также направлены на этот mock (GET получает 404). strace -f -e trace=%network,openat,execve: все connect/send* только на 127.0.0.1 и порт заглушки; только execve самого we, без попыток открыть /dev/snd, /dev/dsp или подключиться к PulseAudio/PipeWire; маркер помощника отсутствует. Это наблюдение системных вызовов, а не утверждение об изоляции ядром. Микрофон, синтез, проигрывание, внешний провайдер и внешняя сеть не использовались.
+
+2. Захваты pane (существенные строки, в порядке появления; оформление опущено)
+ДО, Alt+R: idle даёт Voice reading: on → off. При удерживаемом POST после Alt+R (окно наблюдения 1,3 с) состояние осталось off:
+  15: Voice reading: on
+  16: Voice reading: off
+  24: Working [Esc abort]
+ПОСЛЕ, Alt+R: idle on → off; при удерживаемом POST после первого Alt+R:
+  19: Voice reading: on
+  24: Working [Esc abort]
+После второго Alt+R в том же ходе:
+  18: Voice reading: on
+  19: Voice reading: off
+  24: Working [Esc abort]
+ПОСЛЕ, read_shortcut: alt+j: старый Alt+R при busy не изменил off (0,5 с); Alt+J дважды при удерживаемом POST:
+  19: Voice reading: on / 24: Working [Esc abort]
+  18: Voice reading: on / 19: Voice reading: off / 24: Working [Esc abort]
+На всех трёх сеансах POST уже отправлен до переключения, не содержал voice-v1, не повторялся; после выпуска ответа виден BUG-0213-MOCK-FINAL, Working исчезает, BUG-0213-EDITOR-READY вводится в редактор. Все три ожидаемых исхода подтверждены, exit 0. Сырые захваты и трассы остались во временном каталоге; сокеты tmux остановлены. Это отдельный voice-smoke, не подмена общего UI-080/uiprobe.
+
+3. Поведенческий регресс и синтаксис
+ДО: после сборки smoke-бинарника наложен только diff 48b70f89..4d54ffdf для internal/tui/interface.go (поле Options для компиляции) и internal/tui/uihost_test.go (штатный тест); старый editor.go не изменён. Команда GOPROXY=off go test -race ./internal/tui -run '^TestBusyVoiceReadShortcut$' -count=1 -v: exit 1, uihost_test.go:264: alt+r: calls=0 busy=true draft="draft" cursor=2.
+ПОСЛЕ, чистый архив: GOPROXY=off go test -race ./internal/cmd ./internal/tui -run 'TestInstalledVoiceReadShortcut|TestBusyVoiceReadShortcut|TestExtension.*Shortcut|TestVoiceShortcuts' -count=1 -v: 6/6 PASS (1.346s и 1.100s), сообщений race нет. luac -p extensions/voice/main.lua extensions/voice/main_test.lua: exit 0; GOPROXY=off go run ./tools/luatest extensions/voice: 54/54 PASS.
+
+4. Независимый допуск объекта и полный гейт продукта
+alt-r — автор; plan133/voice-review — независимый проверяющий; 2027-01-02, точный 4000a449, 6/6 с -race и lua-readme-check PASS. Неизменённый вход: 0213.voice-recheck.txt, SHA-256 d4a2778f99170a2320cb3582d1b12f64458bd20730a4978d44d5f57b339877f5. Его граница: повтор ПОСЛЕ, без живого терминала; §§1–3 этого протокола добавляют живой терминал и повтор ДО.
+Предоставленный make check на 4000a449: /tmp/we-plan133-exact.log, SHA-256 45b9bdf1b1bcff761036ebb183fe6bf512c5eb44fff6dc766213f78be731af0f. Строка 1065: UI-080/uiprobe PASS; строка 1150: check: PASS (we 0.0.2+4000a44). Это вход продуктового снимка, не повтор гейта на новой карточке.
