@@ -1,0 +1,106 @@
+// File: "product_probe_test.go"
+
+package cmd
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"os"
+	"strconv"
+	"testing"
+
+	"github.com/azorg/we/internal/tools"
+)
+
+func TestRS0074ProductProbe(t *testing.T) {
+	root := os.Getenv("RS0074_ROOT")
+	t.Chdir(root)
+	var plan struct {
+		Budget int
+		Cases  []struct {
+			ID, Action, Query, Language, Provider string
+			Limit, Budget                         int
+		}
+	}
+	read, err := os.ReadFile(os.Getenv("RS0074_PLAN"))
+	if err != nil || json.Unmarshal(read, &plan) != nil || len(plan.Cases) == 0 {
+		t.Fatal("cannot load benchmark plan")
+	}
+	ctx := context.Background()
+	cli := func(action string, args ...string) (int, []byte) {
+		t.Helper()
+		var out, diag bytes.Buffer
+		argv := append([]string{action, "--root", root, "--json"}, args...)
+		rc := (idxApp{}).Run(ctx, IO{Stdout: &out, Stderr: &diag}, argv)
+		if diag.Len() != 0 || !json.Valid(out.Bytes()) {
+			t.Fatalf("CLI %s failed: exit %d, stderr %d bytes", action, rc, diag.Len())
+		}
+		return rc, out.Bytes()
+	}
+	check := func(action string) json.RawMessage {
+		t.Helper()
+		rc, raw := cli(action)
+		if rc != 0 {
+			t.Fatalf("CLI %s: exit %d", action, rc)
+		}
+		return raw
+	}
+	built, fresh := check("build"), check("check")
+	reg := tools.NewRegistry()
+	idx, cleanup, warnings, err := idxLoadFacade(root)
+	if cleanup != nil {
+		t.Cleanup(cleanup)
+	}
+	if err != nil || len(warnings) > 0 || idx == nil || !idx.HasActive() {
+		t.Fatal("cannot load production providers")
+	}
+	registerIndexTool(reg, idx)
+	rows := make([]map[string]any, 0, len(plan.Cases))
+	for _, c := range plan.Cases {
+		input := map[string]any{"action": c.Action, "query": c.Query, "language": c.Language, "provider": c.Provider}
+		if c.Action == "file" {
+			input["path"] = c.Query
+		}
+		if c.Limit != tools.DefaultMaxSearchLines {
+			input["limit"] = c.Limit
+		}
+		if c.Limit <= 0 {
+			t.Fatal("expected a positive limit")
+		}
+		raw, err := json.Marshal(input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		run := func(ctx context.Context) []byte {
+			t.Helper()
+			res, err := reg.Execute(ctx, root, "idx", raw)
+			if err != nil || res.IsError {
+				t.Fatalf("agent tool failed for case %s", c.ID)
+			}
+			return []byte(res.Output)
+		}
+		rc, js := cli(c.Action, "--language", c.Language, "--provider", c.Provider,
+			"--limit", strconv.Itoa(c.Limit), c.Query)
+		budget := plan.Budget
+		if c.Budget > 0 {
+			budget = c.Budget
+		}
+		rows = append(rows, map[string]any{
+			"id": c.ID, "exit": rc, "json": js, "text": run(ctx),
+			"budget_text": run(tools.WithLimits(ctx, tools.Limits{MaxOutputBytes: budget})),
+		})
+	}
+	response, err := json.Marshal(map[string]any{
+		"built": built, "fresh": fresh, "after": check("check"), "rows": rows,
+		"default_output_bytes": tools.DefaultMaxOutputBytes, "default_row_limit": tools.DefaultMaxSearchLines,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(os.Getenv("RS0074_RESULTS"), response, 0o600); err != nil {
+		t.Fatal("cannot write private benchmark results")
+	}
+}
+
+// EOF: "product_probe_test.go"

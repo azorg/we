@@ -1,0 +1,36 @@
+{
+  "revision": "0e03d734998e90d78d22cc9cc1ab462a6a96a045",
+  "tasks_sha256": "177e61e1754d3b9586140691894222b12d50d2bdc6a71d7162d39f080eb077e1",
+  "linux_release": "7.3.11",
+  "task_ids": ["go-menu", "lua-todo", "c-argv", "rust-delay"],
+  "linux_sha256": {
+    "include/linux/string.h": "4dbc380b35f81d4e3992abae48fbb23b4f392fd28f633d0d96114be166d5dfd5",
+    "lib/argv_split.c": "7ef3fe31c583e1e0d675e7eade7aa50bc5d3506c5ee706c77967776f4fdd5468",
+    "lib/cmdline.c": "ab8dea19d720ea8ea974a090e63f927ac7f8d2a37241732875b8b5abbbf1083e",
+    "rust/kernel/time.rs": "04d6e2316fcc53c0c593dbba7d078c93ab629aeed65e511c88ec136519f712ae",
+    "rust/kernel/time/delay.rs": "36adc8377897527d0cb80fc0acdc45c57cc240c5969be6814db943ef4dd979da",
+    "rust/kernel/time/hrtimer.rs": "bd81965865317bdeca97ffe0305e9c5fb2b5f0485ddb5da05f88e624081625e7"
+  },
+  "comparison": {
+    "row_limit": 200,
+    "coverage_probe_limit": 500,
+    "byte_budget": 3600,
+    "row_limit_control": {"case": "lua-file", "limit": 1},
+    "encodings": ["registered agent tool at default and at 3600 bytes", "production CLI JSON without stdout newline", "lossless path-grouped columnar JSON with field legend", "location-only grouped JSON with the same ranges/lines and truncation signal as uncapped text"],
+    "aggregation": "Use all 12 frozen primary cases, including misses; sum payload bytes per arm and stratify by action. Control and higher-limit probe are excluded. Compare only equal-result arms for relative savings; metadata-rich comparisons against text are cost comparisons. Verify complete rows at the byte cap; do not count a clipped line as a whole location."
+  },
+  "cases": [
+    {"id":"go-sym", "task":"go-menu", "action":"sym", "query":"Enter", "anchors":[["pkg/menu/session.go",360]]},
+    {"id":"go-file", "task":"go-menu", "action":"file", "query":"pkg/menu/session.go", "anchors":[["pkg/menu/session.go",360],["pkg/menu/session.go",480]]},
+    {"id":"go-refs", "task":"go-menu", "action":"refs", "query":"Enter", "anchors":[["pkg/menu/menu_test.go",207],["pkg/menu/menu_test.go",466]]},
+    {"id":"lua-sym", "task":"lua-todo", "action":"sym", "query":"payload_session", "anchors":[["extensions/todo/main.lua",130]]},
+    {"id":"lua-file", "task":"lua-todo", "action":"file", "query":"extensions/todo/main.lua", "anchors":[["extensions/todo/main.lua",130],["extensions/todo/main.lua",475]]},
+    {"id":"lua-refs", "task":"lua-todo", "action":"refs", "query":"payload_session", "anchors":[["extensions/todo/main.lua",477],["extensions/todo/main.lua",480]]},
+    {"id":"c-sym", "task":"c-argv", "action":"sym", "query":"argv_split", "anchors":[["include/linux/string.h",310],["lib/argv_split.c",60]]},
+    {"id":"c-file", "task":"c-argv", "action":"file", "query":"include/linux/string.h", "anchors":[["include/linux/string.h",310],["include/linux/string.h",311]]},
+    {"id":"c-refs", "task":"c-argv", "action":"refs", "query":"argv_free", "anchors":[["include/linux/string.h",313]]},
+    {"id":"rust-sym", "task":"rust-delay", "action":"sym", "query":"as_micros_ceil", "anchors":[["rust/kernel/time.rs",493]]},
+    {"id":"rust-file", "task":"rust-delay", "action":"file", "query":"rust/kernel/time.rs", "anchors":[["rust/kernel/time.rs",30],["rust/kernel/time.rs",493]]},
+    {"id":"rust-refs", "task":"rust-delay", "action":"refs", "query":"as_micros_ceil", "anchors":[["rust/kernel/time/delay.rs",47],["rust/kernel/time/delay.rs",84]]}
+  ]
+}

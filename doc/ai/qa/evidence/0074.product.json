@@ -1,0 +1,767 @@
+{
+  "study": "RS-0075 / RS-0074 production idx payload bridge",
+  "revision": "0e03d734998e90d78d22cc9cc1ab462a6a96a045",
+  "utc": "2027-01-02T08:42:23+00:00",
+  "go": "go version go1.27.4 linux/amd64",
+  "freeze_sha256": "bb80de43bb483c87ef10fabbbd1c2c51e74d151446054700ea9c8947aeb7f866",
+  "runner_sha256": "2aabfc101e750da30853d0477854614990a2b067349f0fb6e00b0ec2be729334",
+  "probe_sha256": "d27bd48724def25c1b9154acb4191f479a4939f3b951442087bd6d80fcec6462",
+  "sources": {
+    "pkg/menu/doc.go": {
+      "sha256": "556cfa5e660cbc10c716d2628fa0804eca26ad4267a89a12435ee3b0d1b5b6a1",
+      "bytes": 543,
+      "lines": 13
+    },
+    "pkg/menu/menu_test.go": {
+      "sha256": "9032c97549d79cde9a95d54e9879328da8b4d2a3ac8869efc3279084c4df9de3",
+      "bytes": 16264,
+      "lines": 498
+    },
+    "pkg/menu/session.go": {
+      "sha256": "3eb606924d1fbe711e1506e632d77ed4c704d17609c7796bdcd6c8ef768fac9b",
+      "bytes": 15662,
+      "lines": 646
+    },
+    "pkg/menu/source.go": {
+      "sha256": "5c01850e5dd83c4dfb5976f2d8dae1571258b2edda276b9f88148737e4daed12",
+      "bytes": 2584,
+      "lines": 89
+    },
+    "pkg/menu/tree.go": {
+      "sha256": "01a4e49606a84fe6f6576e1e2ac7be58f022eef16204cafd6a165a31cfd9d85c",
+      "bytes": 11207,
+      "lines": 401
+    },
+    "extensions/todo/doc.lua": {
+      "sha256": "317df675e69632f41da5fe80ef9de62fdf049678e35b67ca12f8298b9cd8549c",
+      "bytes": 4365,
+      "lines": 104
+    },
+    "extensions/todo/main.lua": {
+      "sha256": "6523837bbe66cbc3e277d398110b64c702aa5ecc144ffa701f936122e71127b5",
+      "bytes": 16408,
+      "lines": 492
+    },
+    "extensions/todo/main_test.lua": {
+      "sha256": "0659dfef235ee9c2a9d2922da6e771ae163cabce820ea52425633e62360a7f74",
+      "bytes": 13201,
+      "lines": 286
+    },
+    "extensions/todo/manifest.yaml": {
+      "sha256": "3498fc0ca399ad76c911c27599bd1fbf0a45712485497bb3eb8b352e23d3a2d7",
+      "bytes": 490,
+      "lines": 15
+    },
+    "include/linux/string.h": {
+      "sha256": "4dbc380b35f81d4e3992abae48fbb23b4f392fd28f633d0d96114be166d5dfd5",
+      "bytes": 19201,
+      "lines": 588
+    },
+    "lib/argv_split.c": {
+      "sha256": "7ef3fe31c583e1e0d675e7eade7aa50bc5d3506c5ee706c77967776f4fdd5468",
+      "bytes": 2154,
+      "lines": 95
+    },
+    "lib/cmdline.c": {
+      "sha256": "ab8dea19d720ea8ea974a090e63f927ac7f8d2a37241732875b8b5abbbf1083e",
+      "bytes": 6720,
+      "lines": 296
+    },
+    "rust/kernel/time.rs": {
+      "sha256": "04d6e2316fcc53c0c593dbba7d078c93ab629aeed65e511c88ec136519f712ae",
+      "bytes": 18532,
+      "lines": 582
+    },
+    "rust/kernel/time/delay.rs": {
+      "sha256": "36adc8377897527d0cb80fc0acdc45c57cc240c5969be6814db943ef4dd979da",
+      "bytes": 3402,
+      "lines": 86
+    },
+    "rust/kernel/time/hrtimer.rs": {
+      "sha256": "bd81965865317bdeca97ffe0305e9c5fb2b5f0485ddb5da05f88e624081625e7",
+      "bytes": 39462,
+      "lines": 1120
+    }
+  },
+  "providers": {
+    "go": {
+      "manifest.yaml": "05acabf56a8d4d4c21b7f3e379cca47dc5c3e9ebcbcd4eb5cef9384740bc6af3",
+      "main.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+      "store.lua": "a732e7cd3c43c4b164b75950676b6b612ae47e42a876e4027e8cbeea295322ef"
+    },
+    "lua": {
+      "manifest.yaml": "e480d36cc45c8d2657509957354ab5f2619f09f0104d63582c02aa46eca7f668",
+      "main.lua": "6d19f1a76df83c86e1e0d78213d69589e53684aa10ad4cb6e8710e3320cdae71",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "c-family": {
+      "manifest.yaml": "8f240ccdf8693f47cd9d28af3bbd9b47b9dfa83b10e38899584d7c38e2ebdeb8",
+      "main.lua": "089a42068db1cc7ee10ca365bd01100bcd10d10092f6274199d2d6488a0a53b9",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    },
+    "rust": {
+      "manifest.yaml": "0fee2584bc8eaebf4f211abe0a57c7a0a44feedfab97f7c5514cb5933d86f2f1",
+      "main.lua": "b28659dbf7ff86a2cc5d0a6e69a28bf7dff8a11eaacf3c5cad10ff72cf229e8b",
+      "store.lua": "398b1725dcd61e2369cd6242e18632d330880d869bc81609991aa697e5ea5492"
+    }
+  },
+  "indexed_files": {
+    "go": 5,
+    "lua": 3,
+    "c-family": 3,
+    "rust": 3
+  },
+  "build_records": 427,
+  "fresh_before_after": true,
+  "default_output_bytes": 65536,
+  "byte_budget": 3600,
+  "legends": {
+    "rich": "records.common applies to all rows; records.columns names their values; records.groups holds [path, rows] in order; null cells mean absent.",
+    "location": "g: [path, locations] groups in order; locations are 1-based refs lines or inclusive [start,end] ranges; t means truncated."
+  },
+  "legend_bytes": {
+    "rich": 139,
+    "location": 122
+  },
+  "primary": [
+    {
+      "id": "go-sym",
+      "action": "sym",
+      "language": "go",
+      "rows": 1,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 1,
+      "rows_with_name": 1,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "owner",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 1,
+      "anchors_expected": 1,
+      "anchors_in_records": 1,
+      "anchors_in_budget_text": 1,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 1,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 27,
+        "cli_json": 216,
+        "rich": 249,
+        "location": 43,
+        "budget_text": 27
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 1,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 1,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "go-file",
+      "action": "file",
+      "language": "go",
+      "rows": 27,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 22,
+      "rows_with_name": 27,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "owner",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 27,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 27,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 742,
+        "cli_json": 4455,
+        "rich": 1327,
+        "location": 290,
+        "budget_text": 742
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": false,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 27,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "go-refs",
+      "action": "refs",
+      "language": "go",
+      "rows": 20,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 20,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 20,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 20,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 503,
+        "cli_json": 2955,
+        "rich": 520,
+        "location": 141,
+        "budget_text": 503
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 20,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "lua-sym",
+      "action": "sym",
+      "language": "lua",
+      "rows": 1,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 1,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 1,
+      "anchors_expected": 1,
+      "anchors_in_records": 1,
+      "anchors_in_budget_text": 1,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 1,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 32,
+        "cli_json": 213,
+        "rich": 246,
+        "location": 48,
+        "budget_text": 32
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 1,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 1,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "lua-file",
+      "action": "file",
+      "language": "lua",
+      "rows": 19,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 19,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 19,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 19,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 624,
+        "cli_json": 3048,
+        "rich": 739,
+        "location": 226,
+        "budget_text": 624
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 19,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "lua-refs",
+      "action": "refs",
+      "language": "lua",
+      "rows": 3,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 3,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 3,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 3,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 86,
+        "cli_json": 534,
+        "rich": 271,
+        "location": 50,
+        "budget_text": 86
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 3,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "c-sym",
+      "action": "sym",
+      "language": "c",
+      "rows": 2,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 2,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 2,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 2,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 53,
+        "cli_json": 370,
+        "rich": 297,
+        "location": 77,
+        "budget_text": 53
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 2,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "c-file",
+      "action": "file",
+      "language": "c",
+      "rows": 95,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 95,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 95,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 95,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 2916,
+        "cli_json": 16038,
+        "rich": 3755,
+        "location": 958,
+        "budget_text": 2916
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": false,
+        "rich": false,
+        "location": true
+      },
+      "rows_at_500": 95,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "c-refs",
+      "action": "refs",
+      "language": "c",
+      "rows": 5,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 5,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 5,
+      "anchors_expected": 1,
+      "anchors_in_records": 1,
+      "anchors_in_budget_text": 1,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 5,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 113,
+        "cli_json": 818,
+        "rich": 338,
+        "location": 76,
+        "budget_text": 113
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 5,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 1,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "rust-sym",
+      "action": "sym",
+      "language": "rust",
+      "rows": 1,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 1,
+      "rows_with_name": 1,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "owner",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 1,
+      "anchors_expected": 1,
+      "anchors_in_records": 1,
+      "anchors_in_budget_text": 1,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 1,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 27,
+        "cli_json": 227,
+        "rich": 260,
+        "location": 43,
+        "budget_text": 27
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 1,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 1,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "rust-file",
+      "action": "file",
+      "language": "rust",
+      "rows": 69,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 50,
+      "rows_with_name": 69,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "owner",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 69,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 69,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 1904,
+        "cli_json": 11387,
+        "rich": 2961,
+        "location": 696,
+        "budget_text": 1904
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": false,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 69,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    },
+    {
+      "id": "rust-refs",
+      "action": "refs",
+      "language": "rust",
+      "rows": 3,
+      "row_truncated": false,
+      "cli_status": "complete",
+      "rows_with_owner": 0,
+      "rows_with_name": 3,
+      "non_location_record_fields": [
+        "kind",
+        "language",
+        "name",
+        "provider",
+        "status"
+      ],
+      "distinct_locations": 3,
+      "anchors_expected": 2,
+      "anchors_in_records": 2,
+      "anchors_in_budget_text": 2,
+      "byte_cut": false,
+      "partial_location_at_cut": false,
+      "whole_locations_in_budget_text": 3,
+      "budget_text_has_marker": false,
+      "bytes": {
+        "text": 81,
+        "cli_json": 528,
+        "rich": 293,
+        "location": 75,
+        "budget_text": 81
+      },
+      "full_reply_fits_budget": {
+        "text": true,
+        "cli_json": true,
+        "rich": true,
+        "location": true
+      },
+      "rows_at_500": 3,
+      "more_rows_at_500": 0,
+      "anchors_at_500": 2,
+      "row_limit_signal_matches_probe": true
+    }
+  ],
+  "row_limit_control": {
+    "id": "row-limit-control",
+    "action": "file",
+    "language": "lua",
+    "rows": 1,
+    "row_truncated": true,
+    "cli_status": "complete",
+    "rows_with_owner": 0,
+    "rows_with_name": 1,
+    "non_location_record_fields": [
+      "kind",
+      "language",
+      "name",
+      "provider",
+      "status"
+    ],
+    "distinct_locations": 1,
+    "anchors_expected": 2,
+    "anchors_in_records": 0,
+    "anchors_in_budget_text": 0,
+    "byte_cut": false,
+    "partial_location_at_cut": false,
+    "whole_locations_in_budget_text": 1,
+    "budget_text_has_marker": true,
+    "bytes": {
+      "text": 45,
+      "cli_json": 203,
+      "rich": 236,
+      "location": 55,
+      "budget_text": 45
+    },
+    "full_reply_fits_budget": {
+      "text": true,
+      "cli_json": true,
+      "rich": true,
+      "location": true
+    }
+  },
+  "supplemental_byte_cut_control": {
+    "id": "byte-cut-control",
+    "action": "file",
+    "language": "c",
+    "rows": 95,
+    "row_truncated": false,
+    "cli_status": "complete",
+    "rows_with_owner": 0,
+    "rows_with_name": 95,
+    "non_location_record_fields": [
+      "kind",
+      "language",
+      "name",
+      "provider",
+      "status"
+    ],
+    "distinct_locations": 95,
+    "anchors_expected": 2,
+    "anchors_in_records": 2,
+    "anchors_in_budget_text": 0,
+    "byte_cut": true,
+    "partial_location_at_cut": true,
+    "whole_locations_in_budget_text": 33,
+    "budget_text_has_marker": true,
+    "bytes": {
+      "text": 2916,
+      "cli_json": 16038,
+      "rich": 3755,
+      "location": 958,
+      "budget_text": 1039
+    },
+    "full_reply_fits_budget": {
+      "text": false,
+      "cli_json": false,
+      "rich": false,
+      "location": true
+    },
+    "byte_budget": 1024
+  },
+  "totals": {
+    "cases": 12,
+    "bytes": {
+      "text": 7108,
+      "cli_json": 40789,
+      "rich": 11256,
+      "location": 2723,
+      "budget_text": 7108
+    },
+    "rich_vs_json_savings_pct": 72.4,
+    "location_vs_text_savings_pct": 61.69,
+    "rich_vs_text_change_pct": 58.36
+  },
+  "by_action": {
+    "sym": {
+      "cases": 4,
+      "bytes": {
+        "text": 139,
+        "cli_json": 1026,
+        "rich": 1052,
+        "location": 211,
+        "budget_text": 139
+      },
+      "rich_vs_json_savings_pct": -2.53,
+      "location_vs_text_savings_pct": -51.8,
+      "rich_vs_text_change_pct": 656.83
+    },
+    "file": {
+      "cases": 4,
+      "bytes": {
+        "text": 6186,
+        "cli_json": 34928,
+        "rich": 8782,
+        "location": 2170,
+        "budget_text": 6186
+      },
+      "rich_vs_json_savings_pct": 74.86,
+      "location_vs_text_savings_pct": 64.92,
+      "rich_vs_text_change_pct": 41.97
+    },
+    "refs": {
+      "cases": 4,
+      "bytes": {
+        "text": 783,
+        "cli_json": 4835,
+        "rich": 1422,
+        "location": 342,
+        "budget_text": 783
+      },
+      "rich_vs_json_savings_pct": 70.59,
+      "location_vs_text_savings_pct": 56.32,
+      "rich_vs_text_change_pct": 81.61
+    }
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "frozen_utc": "2027-01-02T08:27:12.568398+00:00",
+  "protocol": {
+    "binary_sha256": "215cc01d853bb7d1c2ba03f572e5a58a80cf275c2f5119c4455b677f198c9184",
+    "code_sha256": {
+      "compact_mediator.py": "34ddb76e84ac5990a2d835d219214f9de948b7f6a95dcf7865a52cb76654e02a",
+      "diagnostic.py": "06e441d619302b18248cdfb87fa070d7fb1665cc54b3be3dc6192da411c442f0",
+      "diagnostic_test.py": "71554a3a622d91eeb324b00afb6a933708e72f0286e226a65739a28a2d48aebd",
+      "live.py": "16cc6a7c78cf7dd66b554206067a777f6e51e7c7aa7fa30faa7ce248b58722c4",
+      "live_v2.py": "29672cb6ce670dc1229453392b63136782371a869308c99aee55ca6ed7fdee4c",
+      "mediator.py": "561235cb4c4bf20fd72d1aca5bc0afff5c6e07935fe0d56a284fc534f1df511b",
+      "native_probe.py": "2e29a6d320f485e5dc9b9a45c42253f12208f5510f75cee6b639af883d377c39",
+      "preflight.py": "ca7126514ff46a6317da37d6fe6fed14b8c6d80e8b10fe8af0869c7290d9b041",
+      "token_counter.py": "569fe55709a15129b1b5e6ed6c2a115e0e577e081bb5b4d2f4f8651adfeff011"
+    },
+    "compact_freeze_sha256": "a03d62d72d232247c89392e3bec2198644c4687119cdc2a73548b5312323b1f9",
+    "completion_cap": 12,
+    "fixture_prompt_sha256": [
+      "24186e92dae9a7c158c277315f4c1c1b4ba8bb48148089bbd16f5b37ade83618",
+      "24186e92dae9a7c158c277315f4c1c1b4ba8bb48148089bbd16f5b37ade83618",
+      "29f1c8ef3fcf32f4ecc9d299e13180822d7be14386ceadef71b1d934fd5b2a7d",
+      "29f1c8ef3fcf32f4ecc9d299e13180822d7be14386ceadef71b1d934fd5b2a7d",
+      "24186e92dae9a7c158c277315f4c1c1b4ba8bb48148089bbd16f5b37ade83618",
+      "24186e92dae9a7c158c277315f4c1c1b4ba8bb48148089bbd16f5b37ade83618",
+      "29f1c8ef3fcf32f4ecc9d299e13180822d7be14386ceadef71b1d934fd5b2a7d",
+      "29f1c8ef3fcf32f4ecc9d299e13180822d7be14386ceadef71b1d934fd5b2a7d"
+    ],
+    "fixture_reply_sha256": [
+      "06a087f53dc434fb85e2aa6ae1b6ddb0ae9be2ad49f6f8f77ae54ed9c44884e5",
+      "9fa2fb64220f21c722978136ab4a1c6c642d638133bdeaba396630571bbc231b",
+      "9866e441b4ff4bec590bfc4c12054c8e7095f752a3efa4c83144d157ceab3317",
+      "3fc72df00ad7b23a74c4a51ffc60b850cadde64593a593918a0feb711cf1f265",
+      "2801acfd2f06a358b51098568994e476a4387e04597d6d8433598a9734b04395",
+      "395daa7334964951349f6c69a73e4c95a7e39637b04748a6327b275f536b4013",
+      "00e38d425f18404097efb4d9a7e28e2b74a1caa6f31dd7d1f57e8481472a0516",
+      "fe25b0dd37aaf06592d1dc8982b486f0583436fc95952ffb324ebcf57ee94612"
+    ],
+    "generation": {
+      "include_reasoning": false,
+      "max_tokens": 128,
+      "model": "local-llm",
+      "stream": false,
+      "temperature": 0,
+      "tool_choice": "auto"
+    },
+    "operator": "rs75-plan/bigpc",
+    "planned_records": 8,
+    "prompt_tokens_per_turn_cap": 2048,
+    "real_task_cells": 0,
+    "retries": false,
+    "revision": "0e03d734998e90d78d22cc9cc1ab462a6a96a045",
+    "schedule": [
+      [
+        "native_bare",
+        "VC"
+      ],
+      [
+        "native_json",
+        "CV"
+      ],
+      [
+        "replay_bare",
+        "CV"
+      ],
+      [
+        "replay_json",
+        "VC"
+      ]
+    ],
+    "serial": true,
+    "study": "RS-0074",
+    "synthetic_only": true,
+    "tokenize_cap": 12,
+    "tokenizer_evidence_sha256": "bcd9706c3f2850f86cf3416273d2eb629f1bff908de527d1bb458a90fe46b5cd",
+    "transport_sha256": {
+      "bigpc.py": "aba309e2d76723e28041131950e03eb4f2e31950d9ad1326cdf8be59fad360f7",
+      "run.py": "06b16f77054e2e7bc8339d33b4a5ba32a18921fd4136c5f3b8e7071ade91085d"
+    },
+    "wall_seconds_per_record": 60
+  }
+}

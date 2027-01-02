@@ -1,0 +1,63 @@
+PLAN-0133 — независимый контроль базовой навигации
+Ревизия: 0e03d734998e90d78d22cc9cc1ab462a6a96a045 (HEAD до и после прогона)
+Среда: go1.27.5 linux/amd64; rs75-plan/limits
+
+Метод: чистый git archive указанной ревизии во временный каталог.
+Go overlay добавил только виртуальный internal/tools/plan0133_probe_test.go;
+замен продуктивного кода и штатных тестов нет. Каждый тест создаёт отдельный
+t.TempDir() и синтетические ASCII-файлы. Вызовы через
+NewDefaultBuiltins().ExecuteWithPolicy(..., StrictPolicy()); все вызовы ниже
+вернули err=nil и IsError=false. Проверялись точные строки и порядок выдачи.
+Слой агента, UI и индекс не участвовали.
+
+Из корня временного снимка, после создания overlay.json:
+  GOWORK=off GOPROXY=off go test -mod=readonly -count=1 -v -overlay=overlay.json ./internal/tools -run '^TestPlan0133'
+  GOWORK=off GOPROXY=off go test -mod=readonly -count=1 -v ./internal/tools -run '^(TestToolLimitsApplyToReadBashGrep|TestBuiltinInputAndFileBoundaries|Test_Builtins_GrepFindLS|Test_Builtins_WriteReadEdit)$'
+  GOWORK=off GOPROXY=off go test -mod=readonly -count=1 ./internal/tools
+Все три команды завершились с кодом 0. PASS пробы означает, что проверяемое
+текущее поведение воспроизведено, а не что лимиты соблюдаются.
+
+TestPlan0133StaticGrep — глобальный лимит не соблюдается
+Фикстура: a.txt = 120 × "match alpha\n"; b.txt = 81 × "match beta\n";
+tail/c.txt = "match gamma\nmatch delta\n". Запрос {"pattern":"^match "}.
+- По умолчанию (200): 201 строка. Точный порядок: a.txt:1..120,
+  b.txt:1..80, tail/c.txt:1. b.txt:81 и tail/c.txt:2 отсутствуют,
+  маркера усечения нет. Выдача не равна ни всем совпадениям, ни первым 200.
+- MaxSearchLines=2: 4 строки, в порядке a.txt:1, a.txt:2, b.txt:1,
+  tail/c.txt:1. Это не независимая квота на каждый файл.
+- Контроль с MaxSearchLines=203: все 203 строки в порядке обхода.
+- Контроль с лимитом по умолчанию, path="tail": обе строки tail/c.txt.
+Причина: общий счётчик len(out) проверяется после append; handleGrep
+возвращает false из посетителя файла, но walkFiles не передаёт этот сигнал
+в walkPaths. Следующий файл может добавить ещё одно совпадение; затем снова
+прерывается только его внутренний цикл (internal/tools/builtins.go).
+
+TestPlan0133LateRead — срез байтов раньше диапазона строк
+Фикстура long.txt: 32767 × "abcdefg\n" + "edge-prefix\nlate-one\nlate-two\n".
+Всего 262166 байт. Лимит по умолчанию 262144 байта: срез внутри строки 32768.
+Запросы {"path":"long.txt","offset":N,"limit":K}:
+  MaxReadBytes   offset   limit  точный Output
+         262144    32767       1  "abcdefg"                   (ранний контроль)
+         262144    32768       2  "edge-pre\n...[truncated]"
+         262144    32769       1  "...[truncated]"             (вместо late-one)
+         262144    32770       1  ""                           (вместо late-two)
+         262166    32770       1  "late-two"                   (тот же диапазон)
+         262166    32769       2  "late-one\nlate-two"         (обе строки)
+         262144    32772       1  ""                           (реальный выход за EOF)
+Причина: handleRead усекает файл и добавляет маркер до разбиения на строки
+и обработки offset/limit. Маркер занимает позицию строки, а пустой ответ
+для существующего позднего диапазона неотличим от выхода за EOF.
+
+Сверка со штатными тестами без overlay
+- TestToolLimitsApplyToReadBashGrep: один совпадающий файл, ровно 2 строки
+  grep; read без offset/limit проверяет маркер и длину. Обе проверки PASS
+  одновременно с наблюдаемыми дефектами.
+- TestBuiltinInputAndFileBoundaries: один подходящий текстовый файл при
+  MaxSearchLines=1 (другой файл бинарный); read проверяет усечение целого
+  ответа и отдельные простые диапазоны, но не диапазон за срезом байтов.
+- Test_Builtins_GrepFindLS и Test_Builtins_WriteReadEdit — базовые проверки
+  на малых файлах; PASS. Весь пакет ./internal/tools без overlay — PASS.
+
+Вывод для плана: нужны отдельные проверки глобального лимита и порядка
+при совпадениях в нескольких файлах, а также существующих диапазонов за
+границей среза. Это протокол воспроизведения, не решение о новом контракте.
