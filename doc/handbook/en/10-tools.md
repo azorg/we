@@ -28,6 +28,29 @@ tags: [tools, bash, web_search, web_fetch, audit, snapshots]
 - `idx` is registered only when at least one enabled index provider extension
   (`extensions/index-*`) is active; see topic `index`.
 
+## Bounded search and reading
+
+- `grep` returns the first `limits.search-max-lines` matching lines it is
+  allowed to return, across all files and subdirectories in one call.
+  Within the existing 5,000-entry traversal limit, it stops the entire
+  search at the first extra allowed match and shows `...[truncated]`
+  instead of that match. Reaching either limit alone does not add the
+  marker. If the result is too broad, retry with a more specific `pattern`
+  or restrict `path` to a subdirectory or file. `find` is unchanged.
+- `read` selects source lines by `offset` (first line is 1) and `limit`
+  (number of lines), then applies `limits.read-max-bytes` to the selected
+  content. `...[truncated]` marks a cut at a UTF-8 character boundary and
+  is not a source line. For example, ask for `offset: 32770, limit: 10`
+  to start at line 32770, even if the preceding text exceeds the output
+  budget. If the selected range is cut, retry with fewer lines. A confirmed
+  end of file returns the available lines, or an empty result if the range
+  starts beyond it.
+- Before returning any text, `read` checks access and the entire file's
+  contents. The file size limit for that check is the larger of 16 MiB and
+  `limits.read-max-bytes`. A file above that limit or one that cannot be
+  fully checked returns an error without content, even for the first line.
+  Requesting fewer lines does not bypass this check.
+
 ## Web tools
 
 - Off at startup and hidden from the model (zero tokens).

@@ -29,7 +29,7 @@ func TestToolLimitsApplyToReadBashGrep(t *testing.T) {
 		t.Fatalf("read limit result = %+v err=%v", res, err)
 	}
 	res, err = reg.ExecuteWithPolicy(ctx, dir, "grep", json.RawMessage(`{"pattern":"line"}`), StrictPolicy())
-	if err != nil || len(strings.Split(res.Output, "\n")) != 2 {
+	if err != nil || res.IsError || res.Output != "big.txt:1:line\nbig.txt:2:line\n...[truncated]" {
 		t.Fatalf("grep limit result = %q err=%v", res.Output, err)
 	}
 	res, err = reg.ExecuteWithPolicy(ctx, dir, "bash", json.RawMessage(`{"command":"echo 1234567890123456789012345678901234567890"}`), StrictPolicy())

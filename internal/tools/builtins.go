@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"os/exec"
@@ -16,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // NewBuiltins returns a registry with read, write, edit, bash, grep, find
@@ -156,35 +158,93 @@ func handleRead(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 	if err != nil {
 		return Result{Output: err.Error(), IsError: true}, nil
 	}
-	// #nosec G304 -- workspace path resolved and permission-checked by resolvePath
-	data, err := os.ReadFile(path)
+	budget := limitsFrom(ctx).maxReadBytes()
+	data, err := readForValidation(path, max(16<<20, budget))
 	if err != nil {
 		return Result{Output: fmt.Sprintf("read %s: %v", in.Path, err), IsError: true}, nil
 	}
 	if !pol.AllowSecretReads && ContainsSecretContent(data) {
 		return Result{Output: fmt.Sprintf("secret content detected in %s: read denied (secret content is not sent to the model by default)", in.Path), IsError: true}, nil
 	}
-	text := string(data)
-	limit := limitsFrom(ctx).maxReadBytes()
-	if len(data) > limit {
-		text = string(data[:limit]) + "\n...[truncated]"
+	data = readLineRange(data, in.Offset, in.Limit)
+	if len(data) <= budget {
+		return Result{Output: string(data)}, nil
 	}
-	if in.Offset > 1 || in.Limit > 0 {
-		lines := strings.Split(text, "\n")
-		start := in.Offset - 1
-		if start < 0 {
-			start = 0
-		}
-		if start > len(lines) {
-			start = len(lines)
-		}
-		end := len(lines)
-		if in.Limit > 0 && start+in.Limit < end {
-			end = start + in.Limit
-		}
-		text = strings.Join(lines[start:end], "\n")
+	// Back up only if the chosen byte boundary bisects a valid UTF-8 rune.
+	start := budget
+	for start > 0 && budget-start < utf8.UTFMax && !utf8.RuneStart(data[start]) {
+		start--
 	}
-	return Result{Output: text}, nil
+	if _, size := utf8.DecodeRune(data[start:]); size > budget-start {
+		budget = start
+	}
+	if budget == 0 {
+		return Result{Output: "...[truncated]"}, nil
+	}
+	return Result{Output: string(data[:budget]) + "\n...[truncated]"}, nil
+}
+
+func readForValidation(path string, ceiling int) ([]byte, error) {
+	before, err := os.Lstat(path)
+	if err != nil {
+		return nil, err
+	}
+	if !before.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	// #nosec G304 -- workspace path resolved and permission-checked by resolvePath
+	f, err := os.OpenFile(path, os.O_RDONLY|readOpenFlags, 0)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() || !os.SameFile(before, info) {
+		return nil, errors.New("file changed before reading")
+	}
+	tooLarge := fmt.Errorf("file exceeds read validation limit of %d bytes", ceiling)
+	if info.Size() > int64(ceiling) {
+		return nil, tooLarge
+	}
+	data, err := io.ReadAll(io.LimitReader(f, int64(ceiling)))
+	if err != nil {
+		return nil, err
+	}
+	if len(data) == ceiling {
+		// Probe for EOF separately so even a maximum int budget cannot overflow.
+		var extra [1]byte
+		if _, err := io.ReadFull(f, extra[:]); err == nil {
+			return nil, tooLarge
+		} else if !errors.Is(err, io.EOF) {
+			return nil, err
+		}
+	}
+	return data, nil
+}
+
+func readLineRange(data []byte, offset, limit int) []byte {
+	// Count down rather than adding offset and limit, which are untrusted ints.
+	for ; offset > 1; offset-- {
+		_, rest, found := bytes.Cut(data, []byte("\n"))
+		if !found {
+			return nil
+		}
+		data = rest
+	}
+	for rest := data; limit > 0; limit-- {
+		_, next, found := bytes.Cut(rest, []byte("\n"))
+		if !found {
+			break
+		}
+		if limit == 1 {
+			return data[:len(data)-len(next)-1]
+		}
+		rest = next
+	}
+	return data
 }
 
 type writeInput struct {
@@ -368,9 +428,19 @@ func handleGrep(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 		root = p
 	}
 	var out []string
+	limit := limitsFrom(ctx).maxSearchLines()
+	truncated := false
 	walkFiles(root, func(path string) bool {
-		// #nosec G304 -- workspace path resolved and permission-checked by resolvePath
-		data, err := os.ReadFile(path)
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return true
+		}
+		target, err := resolvePath(workDir, abs, pol, false)
+		if err != nil {
+			return true
+		}
+		// #nosec G304 -- each file is resolved and permission-checked by resolvePath
+		data, err := os.ReadFile(target)
 		if err != nil || bytes.IndexByte(data, 0) >= 0 {
 			return true
 		}
@@ -378,16 +448,22 @@ func handleGrep(ctx context.Context, workDir string, raw json.RawMessage, pol Po
 			return true
 		}
 		rel, _ := filepath.Rel(workDir, path)
-		for i, line := range strings.Split(string(data), "\n") {
-			if re.MatchString(line) {
-				out = append(out, fmt.Sprintf("%s:%d:%s", rel, i+1, line))
-				if len(out) >= limitsFrom(ctx).maxSearchLines() {
+		lineNumber := 0
+		for line := range bytes.SplitSeq(data, []byte("\n")) {
+			lineNumber++
+			if re.Match(line) {
+				if len(out) == limit {
+					truncated = true
 					return false
 				}
+				out = append(out, fmt.Sprintf("%s:%d:%s", rel, lineNumber, line))
 			}
 		}
 		return true
 	})
+	if truncated {
+		out = append(out, "...[truncated]")
+	}
 	if len(out) == 0 {
 		return Result{Output: "no matches"}, nil
 	}
@@ -416,16 +492,14 @@ func handleFind(_ context.Context, workDir string, raw json.RawMessage, pol Poli
 		root = p
 	}
 	var out []string
-	walkPaths(root, func(path string) {
+	walkPaths(root, func(path string) bool {
 		rel, _ := filepath.Rel(workDir, path)
 		if strings.Contains(rel, in.Pattern) {
 			out = append(out, rel)
 		} else if ok, _ := filepath.Match(in.Pattern, filepath.Base(path)); ok {
 			out = append(out, rel)
 		}
-		if len(out) >= DefaultMaxSearchLines {
-			return
-		}
+		return true
 	})
 	if len(out) == 0 {
 		return Result{Output: "no matches"}, nil
@@ -514,14 +588,15 @@ func shouldSkipDir(name string) bool {
 }
 
 func walkFiles(root string, visit func(path string) bool) {
-	walkPaths(root, func(path string) {
+	walkPaths(root, func(path string) bool {
 		if info, err := os.Stat(path); err == nil && !info.IsDir() {
-			visit(path)
+			return visit(path)
 		}
+		return true
 	})
 }
 
-func walkPaths(root string, visit func(path string)) {
+func walkPaths(root string, visit func(path string) bool) {
 	visited := 0
 	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -534,8 +609,8 @@ func walkPaths(root string, visit func(path string)) {
 		if visited > maxWalkFiles {
 			return fs.SkipAll
 		}
-		if path != root {
-			visit(path)
+		if path != root && !visit(path) {
+			return fs.SkipAll
 		}
 		return nil
 	})

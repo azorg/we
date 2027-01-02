@@ -72,7 +72,7 @@ func TestBuiltinInputAndFileBoundaries(t *testing.T) {
 	}
 	ctx = WithLimits(ctx, Limits{MaxReadBytes: 4, MaxSearchLines: 1})
 	checkBuiltinResult(t, reg, ctx, work, "read", `{"path":"notes.txt"}`, Result{Output: "one\n\n...[truncated]"})
-	checkBuiltinResult(t, reg, ctx, work, "grep", `{"pattern":".","path":"."}`, Result{Output: "notes.txt:1:one"})
+	checkBuiltinResult(t, reg, ctx, work, "grep", `{"pattern":".","path":"."}`, Result{Output: "notes.txt:1:one\n...[truncated]"})
 	checkToolFile(t, filepath.Join(work, "notes.txt"), "one\ntwo\nthree\n")
 }
 

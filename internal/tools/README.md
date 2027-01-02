@@ -433,7 +433,7 @@ type Registry struct {
 ```
 
 <a name="NewBuiltins"></a>
-### func [NewBuiltins](<builtins.go#L25-L122>)
+### func [NewBuiltins](<builtins.go#L27-L124>)
 
 NewBuiltins returns a registry with read, write, edit, bash, grep, find
 and ls. Web tools are optional and inactive by default; use
@@ -445,7 +445,7 @@ func NewBuiltins() *Registry
 ```
 
 <a name="NewDefaultBuiltins"></a>
-### func [NewDefaultBuiltins](<builtins.go#L126-L142>)
+### func [NewDefaultBuiltins](<builtins.go#L128-L144>)
 
 NewDefaultBuiltins returns the default-active built-in tools without
 optional tools such as web_search/web_fetch (off by default, REQ-TOOL-004).
