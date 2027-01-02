@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/azorg/we/internal/idxstore"
 	"github.com/azorg/we/internal/idxsvc"
 	"github.com/azorg/we/pkg/ext"
 )
@@ -40,6 +41,9 @@ func (p *extIndexProvider) Call(ctx context.Context, op string, params map[strin
 	op = strings.TrimSpace(op)
 	if !p.ops[op] {
 		return nil, fmt.Errorf("%w: operation %q is not declared", idxsvc.ErrInvalidAction, idxsvc.RedactText(op))
+	}
+	if op == "status" {
+		ctx = idxstore.WithStatusProbe(ctx)
 	}
 	return p.rt.Invoke(ctx, "index:"+op, params)
 }

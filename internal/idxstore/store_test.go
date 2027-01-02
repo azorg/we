@@ -909,6 +909,61 @@ func TestTotalBytesRemoveProviders(t *testing.T) {
 	}
 }
 
+// TestStatusProbeRevalidatesMissingStore checks that a cached, unconnected
+// handle does not hide boundary errors or a database published by another handle.
+func TestStatusProbeRevalidatesMissingStore(t *testing.T) {
+	ctx := context.Background()
+	probe := WithStatusProbe(ctx)
+	s, _ := testStore(t, 0)
+	root := testRoot(t)
+	db, err := s.Open(probe, "prov", root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	path, err := s.Path("prov", root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	const schema = "SELECT name FROM sqlite_master WHERE name = 'meta'"
+	if rows, err := db.Query(probe, schema, nil, 1); err != nil || len(rows) != 0 {
+		t.Fatalf("cold schema query = %v, %v; want no rows", rows, err)
+	}
+	if _, err := os.Lstat(path); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("cold query created or could not inspect database: %v", err)
+	}
+	if _, err := db.Query(probe, "SELECT * FROM meta", nil, 1); err == nil {
+		t.Fatal("missing table query succeeded")
+	}
+
+	sidecar := path + "-wal"
+	if err := os.Mkdir(sidecar, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Open(probe, "prov", root); !errors.Is(err, ErrBoundary) {
+		t.Fatalf("status open with non-regular sidecar = %v, want ErrBoundary", err)
+	}
+	if _, err := db.Query(probe, schema, nil, 1); !errors.Is(err, ErrBoundary) {
+		t.Fatalf("status query with non-regular sidecar = %v, want ErrBoundary", err)
+	}
+	if _, _, err := db.Exec(ctx, "CREATE TABLE meta(value INTEGER)", nil); !errors.Is(err, ErrBoundary) {
+		t.Fatalf("deferred write with non-regular sidecar = %v, want ErrBoundary", err)
+	}
+	if err := os.Remove(sidecar); err != nil {
+		t.Fatal(err)
+	}
+
+	writer := mustOpen(t, s, "prov", root)
+	defer func() { _ = writer.Close() }()
+	mustExec(t, writer, "CREATE TABLE meta(value INTEGER)")
+	if rows, err := db.Query(probe, schema, nil, 1); err != nil || len(rows) != 1 || rows[0]["name"] != "meta" {
+		t.Fatalf("status query after external build = %v, %v; want meta table", rows, err)
+	}
+}
+
 func TestOpenRejections(t *testing.T) {
 	ctx := context.Background()
 	root := testRoot(t)

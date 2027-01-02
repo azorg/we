@@ -55,6 +55,12 @@ var (
     Sentinels classify store failures; callers compare them with errors.Is.
 
 
+FUNCTIONS
+
+func WithStatusProbe(ctx context.Context) context.Context
+    WithStatusProbe prevents an index status call from creating an absent store.
+
+
 TYPES
 
 type DB struct {
@@ -117,6 +123,7 @@ func New(opts Options) (*Store, error)
 
 func (s *Store) Open(ctx context.Context, providerID, root string) (*DB, error)
     Open opens or creates the private SQLite database of providerID for root.
+    A status probe binds the handle without creating a missing store.
 
 func (s *Store) Path(providerID, root string) (string, error)
     Path returns the database path for providerID and workspace root. The root

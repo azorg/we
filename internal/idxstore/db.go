@@ -77,10 +77,12 @@ type DB struct {
 var _ ext.DBHandle = (*DB)(nil)
 
 // withConn serializes one context-aware SQLite operation on the handle.
-func (d *DB) withConn(ctx context.Context, fn func() error) error {
+// A read of an absent store during status uses an empty SQLite database for
+// normal SQL semantics, but never caches that connection across calls.
+func (d *DB) withConn(ctx context.Context, write bool, fn func() error) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed || d.conn == nil {
+	if d.closed {
 		return errDBClosed
 	}
 	if ctx == nil {
@@ -88,6 +90,29 @@ func (d *DB) withConn(ctx context.Context, fn func() error) error {
 	}
 	if err := ctx.Err(); err != nil {
 		return err
+	}
+	if d.conn == nil {
+		create := write || ctx.Value(statusProbeKey{}) == nil
+		if err := d.openConn(ctx, create); err != nil {
+			if create || !errors.Is(err, errStoreMissing) {
+				return err
+			}
+			conn, err := sqlite.OpenConn(":memory:", sqlite.OpenReadWrite|sqlite.OpenCreate|sqlite.OpenMemory|sqlite.OpenPrivateCache)
+			if err != nil {
+				return err
+			}
+			d.conn = conn
+			defer func() {
+				_ = conn.Close()
+				d.conn = nil
+			}()
+			if err := configureConn(conn, d.quotaBytes); err != nil {
+				return err
+			}
+			if err := ctx.Err(); err != nil {
+				return err
+			}
+		}
 	}
 	if done := ctx.Done(); done != nil {
 		_ = d.conn.SetInterrupt(done)
@@ -113,7 +138,7 @@ func checkCtx(ctx context.Context) error {
 // quota check happens before COMMIT.
 func (d *DB) Exec(ctx context.Context, query string, args []any) (int64, int64, error) {
 	var changes, lastID int64
-	err := d.withConn(ctx, func() error {
+	err := d.withConn(ctx, true, func() error {
 		implicit := false
 		if !d.inTx {
 			if err := execInternal(d.conn, "BEGIN IMMEDIATE"); err != nil {
@@ -169,7 +194,7 @@ func (d *DB) Query(ctx context.Context, query string, args []any, maxRows int) (
 		maxRows = dbDefaultMaxRows
 	}
 	var rows []map[string]any
-	err := d.withConn(ctx, func() error {
+	err := d.withConn(ctx, false, func() error {
 		if !d.inTx {
 			if err := execInternal(d.conn, "BEGIN"); err != nil {
 				return mapSQLError(err)
@@ -243,7 +268,7 @@ func columnValue(stmt *sqlite.Stmt, i int) any {
 
 // Begin starts an immediate explicit transaction.
 func (d *DB) Begin(ctx context.Context) error {
-	return d.withConn(ctx, func() error {
+	return d.withConn(ctx, true, func() error {
 		if d.inTx {
 			return errors.New("transaction already active")
 		}
@@ -269,7 +294,7 @@ func (d *DB) Begin(ctx context.Context) error {
 func (d *DB) Commit(ctx context.Context) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed || d.conn == nil {
+	if d.closed {
 		return errDBClosed
 	}
 	if !d.inTx {
@@ -326,7 +351,7 @@ func (d *DB) Rollback(ctx context.Context) error {
 	_ = ctx
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	if d.closed || d.conn == nil {
+	if d.closed {
 		return errDBClosed
 	}
 	if !d.inTx {
@@ -436,7 +461,7 @@ func (d *DB) sidecarBytesLocked() (int64, error) {
 // UserVersion returns PRAGMA user_version for migrations.
 func (d *DB) UserVersion(ctx context.Context) (int64, error) {
 	var version int64
-	err := d.withConn(ctx, func() error {
+	err := d.withConn(ctx, false, func() error {
 		value, err := queryInternalInt(d.conn, `PRAGMA user_version`)
 		if err != nil {
 			return mapSQLError(err)
@@ -455,7 +480,7 @@ func (d *DB) SetUserVersion(ctx context.Context, version int64) error {
 	if version < 0 || version > dbUserVersionMax {
 		return fmt.Errorf("user_version must be 0..%d", dbUserVersionMax)
 	}
-	return d.withConn(ctx, func() error {
+	return d.withConn(ctx, true, func() error {
 		implicit := false
 		if !d.inTx {
 			if err := execInternal(d.conn, "BEGIN IMMEDIATE"); err != nil {

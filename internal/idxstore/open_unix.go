@@ -24,43 +24,43 @@ type fileID struct {
 	ino uint64
 }
 
-// openPlatformConn validates and creates the private store directory chain
+// openPlatformConn validates the private store directory chain
 // descriptor-bound, prepares the database file with O_NOFOLLOW and opens the
-// SQLite connection.
-func openPlatformConn(baseDir, rootHash, providerID string) (*sqlite.Conn, string, error) {
-	basefd, err := openBaseDir(baseDir)
+// SQLite connection. Missing components are created only when requested.
+func openPlatformConn(baseDir, rootHash, providerID string, create bool) (*sqlite.Conn, error) {
+	basefd, err := openBaseDir(baseDir, create)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	rootfd, err := ensureRootDir(basefd, baseDir, rootHash)
+	rootfd, err := ensureRootDir(basefd, baseDir, rootHash, create)
 	_ = syscall.Close(basefd)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	defer func() { _ = syscall.Close(rootfd) }()
 	dbName := providerID + ".sqlite"
 	dbPath := filepath.Join(baseDir, rootHash, dbName)
 	if err := validateSidecars(dbPath); err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	want, err := prepareDBFile(rootfd, baseDir, rootHash, dbName)
+	want, err := prepareDBFile(rootfd, baseDir, rootHash, dbName, create)
 	if err != nil {
-		return nil, "", err
+		return nil, err
 	}
 	conn, err := sqlite.OpenConn(dbPath, sqlite.OpenReadWrite)
 	if err != nil {
-		return nil, "", mapSQLError(err)
+		return nil, mapSQLError(err)
 	}
 	if err := verifyDBFile(rootfd, baseDir, rootHash, dbName, want); err != nil {
 		_ = conn.Close()
-		return nil, "", err
+		return nil, err
 	}
-	return conn, dbPath, nil
+	return conn, nil
 }
 
 // openBaseDir validates or creates the absolute base directory chain without
 // following symlinks and returns a descriptor for the final directory.
-func openBaseDir(baseDir string) (int, error) {
+func openBaseDir(baseDir string, create bool) (int, error) {
 	if !filepath.IsAbs(baseDir) {
 		return -1, fmt.Errorf("%w: base directory is not absolute", ErrInvalidPath)
 	}
@@ -85,7 +85,11 @@ func openBaseDir(baseDir string) (int, error) {
 		cur = filepath.Join(cur, comp)
 		flags := syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
 		nfd, oerr := syscall.Openat(fd, comp, flags, 0)
-		if oerr != nil && errors.Is(oerr, syscall.ENOENT) {
+		if errors.Is(oerr, syscall.ENOENT) {
+			if !create {
+				_ = syscall.Close(fd)
+				return -1, errStoreMissing
+			}
 			if merr := syscall.Mkdirat(fd, comp, 0o700); merr != nil && !errors.Is(merr, syscall.EEXIST) {
 				_ = syscall.Close(fd)
 				return -1, &os.PathError{Op: "mkdir", Path: cur, Err: merr}
@@ -168,10 +172,13 @@ func validateDirStat(st syscall.Stat_t, isLast bool, euid uint32) error {
 
 // ensureRootDir validates or creates the per-root directory below basefd and
 // returns its descriptor.
-func ensureRootDir(basefd int, baseDir, rootHash string) (int, error) {
+func ensureRootDir(basefd int, baseDir, rootHash string, create bool) (int, error) {
 	flags := syscall.O_RDONLY | syscall.O_DIRECTORY | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
 	nfd, err := syscall.Openat(basefd, rootHash, flags, 0)
-	if err != nil && errors.Is(err, syscall.ENOENT) {
+	if errors.Is(err, syscall.ENOENT) {
+		if !create {
+			return -1, errStoreMissing
+		}
 		if merr := syscall.Mkdirat(basefd, rootHash, 0o700); merr != nil && !errors.Is(merr, syscall.EEXIST) {
 			return -1, &os.PathError{Op: "mkdir", Path: rootHash, Err: merr}
 		}
@@ -208,7 +215,7 @@ func ensureRootDir(basefd int, baseDir, rootHash string) (int, error) {
 
 // prepareDBFile validates or creates the database file inside dirfd with
 // O_NOFOLLOW, enforces ownership and mode 0600, and returns its identity.
-func prepareDBFile(dirfd int, baseDir, rootHash, dbName string) (fileID, error) {
+func prepareDBFile(dirfd int, baseDir, rootHash, dbName string, create bool) (fileID, error) {
 	full := filepath.Join(baseDir, rootHash, dbName)
 	if li, lerr := os.Lstat(full); lerr == nil {
 		if li.Mode()&os.ModeSymlink != 0 {
@@ -220,9 +227,15 @@ func prepareDBFile(dirfd int, baseDir, rootHash, dbName string) (fileID, error) 
 	} else if !errors.Is(lerr, os.ErrNotExist) {
 		return fileID{}, fmt.Errorf("%w: stat store database: %v", ErrBoundary, lerr)
 	}
-	flags := syscall.O_RDWR | syscall.O_CREAT | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
+	flags := syscall.O_RDWR | syscall.O_NOFOLLOW | syscall.O_CLOEXEC
+	if create {
+		flags |= syscall.O_CREAT
+	}
 	fd, err := syscall.Openat(dirfd, dbName, flags, 0o600)
 	if err != nil {
+		if !create && errors.Is(err, syscall.ENOENT) {
+			return fileID{}, errStoreMissing
+		}
 		symlink := false
 		if li, lerr := os.Lstat(full); lerr == nil && li.Mode()&os.ModeSymlink != 0 {
 			symlink = true

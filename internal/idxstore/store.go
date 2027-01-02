@@ -15,7 +15,19 @@ import (
 	"zombiezen.com/go/sqlite"
 )
 
+// statusProbeKey marks a host index status call, not a Lua-supplied option.
+type statusProbeKey struct{}
+
+// errStoreMissing is returned only for absence during a validated no-create open.
+var errStoreMissing = errors.New("index database is missing")
+
+// WithStatusProbe prevents an index status call from creating an absent store.
+func WithStatusProbe(ctx context.Context) context.Context {
+	return context.WithValue(ctx, statusProbeKey{}, true)
+}
+
 // Open opens or creates the private SQLite database of providerID for root.
+// A status probe binds the handle without creating a missing store.
 func (s *Store) Open(ctx context.Context, providerID, root string) (*DB, error) {
 	if ctx == nil {
 		ctx = context.Background()
@@ -30,30 +42,42 @@ func (s *Store) Open(ctx context.Context, providerID, root string) (*DB, error) 
 	if err != nil {
 		return nil, err
 	}
-	conn, dbPath, err := openPlatformConn(s.baseDir, hash, providerID)
-	if err != nil {
-		return nil, err
-	}
-	if err := ctx.Err(); err != nil {
-		_ = conn.Close()
-		return nil, err
-	}
-	if err := configureConn(conn, s.quotaBytes); err != nil {
-		_ = conn.Close()
-		return nil, err
-	}
-	if err := ctx.Err(); err != nil {
-		_ = conn.Close()
-		return nil, err
-	}
-	return &DB{
-		conn:       conn,
+	db := &DB{
 		baseDir:    s.baseDir,
 		rootHash:   hash,
 		providerID: providerID,
-		path:       dbPath,
+		path:       s.dbPath(hash, providerID),
 		quotaBytes: s.quotaBytes,
-	}, nil
+	}
+	create := ctx.Value(statusProbeKey{}) == nil
+	if err := db.openConn(ctx, create); err != nil && (create || !errors.Is(err, errStoreMissing)) {
+		return nil, err
+	}
+	return db, nil
+}
+
+// openConn opens and configures the database for an unpublished or locked handle.
+func (d *DB) openConn(ctx context.Context, create bool) error {
+	conn, err := openPlatformConn(d.baseDir, d.rootHash, d.providerID, create)
+	if ctx.Err() != nil {
+		if conn != nil {
+			_ = conn.Close()
+		}
+		return ctx.Err()
+	}
+	if err != nil {
+		return err
+	}
+	if err := configureConn(conn, d.quotaBytes); err != nil {
+		_ = conn.Close()
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		_ = conn.Close()
+		return err
+	}
+	d.conn = conn
+	return nil
 }
 
 // configureConn applies the host-owned connection settings and quota cap.

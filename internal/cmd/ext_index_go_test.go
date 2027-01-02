@@ -135,6 +135,36 @@ func goIndexFindRecord(records []idxsvc.Record, path, name, kind string) *idxsvc
 	return nil
 }
 
+// TestExtIndexGoColdStatusDoesNotPublishStore checks cold status before a
+// build that reuses the provider's cached Lua DB table in the same runtime.
+func TestExtIndexGoColdStatusDoesNotPublishStore(t *testing.T) {
+	for _, action := range []string{"check", "stats"} {
+		t.Run(action, func(t *testing.T) {
+			home, ws := setupGoIndexFixture(t)
+			dir := copyIndexGoExtension(t, filepath.Join(home, "ext"))
+			res := loadGoIndexProvider(t, ws, dir)
+			before := goIndexSummary(t, runGoIndex(t, res, idxsvc.Request{Action: action}))
+			if before.Stale != (action == "check") || before.Files != 0 || before.Records != 0 || before.DBBytes != 0 ||
+				len(before.Providers) != 1 || before.Providers[0].State != "missing" {
+				t.Fatalf("cold %s = %+v, want missing with zero counters", action, before)
+			}
+			if _, err := os.Lstat(filepath.Join(home, "idxstore")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatalf("cold %s created or could not inspect the store: %v", action, err)
+			}
+
+			build := goIndexSummary(t, runGoIndex(t, res, idxsvc.Request{Action: "build"}))
+			if build.Files == 0 || build.Records == 0 || build.DBBytes == 0 {
+				t.Fatalf("build after cold %s = %+v, want published records", action, build)
+			}
+			fresh := goIndexSummary(t, runGoIndex(t, res, idxsvc.Request{Action: action}))
+			if fresh.Stale || fresh.Files != build.Files || fresh.Records != build.Records ||
+				len(fresh.Providers) != 1 || fresh.Providers[0].State != "fresh" {
+				t.Fatalf("%s after build = %+v, want fresh published records", action, fresh)
+			}
+		})
+	}
+}
+
 // TestExtIndexGoBuildQueryAndFreshness runs the reference provider end to end
 // through the index facade: build, structured queries, freshness checks,
 // incremental update, deletion and rename.

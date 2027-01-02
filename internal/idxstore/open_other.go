@@ -14,46 +14,47 @@ import (
 	"zombiezen.com/go/sqlite"
 )
 
-// openPlatformConn validates and creates the private store directory chain
+// openPlatformConn validates the private store directory chain
 // and database file with Lstat-based checks and opens the SQLite connection.
-func openPlatformConn(baseDir, rootHash, providerID string) (*sqlite.Conn, string, error) {
-	if err := ensureDirPortable(baseDir); err != nil {
-		return nil, "", err
+// Missing components are created only when requested.
+func openPlatformConn(baseDir, rootHash, providerID string, create bool) (*sqlite.Conn, error) {
+	if err := ensureDirPortable(baseDir, create); err != nil {
+		return nil, err
 	}
 	dir := filepath.Join(baseDir, rootHash)
-	if err := ensureDirPortable(dir); err != nil {
-		return nil, "", err
+	if err := ensureDirPortable(dir, create); err != nil {
+		return nil, err
 	}
 	dbPath := filepath.Join(dir, providerID+".sqlite")
 	if err := validateSidecarsPortable(dbPath); err != nil {
-		return nil, "", err
+		return nil, err
 	}
-	if err := prepareFilePortable(dbPath); err != nil {
-		return nil, "", err
+	if err := prepareFilePortable(dbPath, create); err != nil {
+		return nil, err
 	}
 	before, err := os.Lstat(dbPath)
 	if err != nil {
-		return nil, "", fmt.Errorf("%w: stat store database: %v", ErrBoundary, err)
+		return nil, fmt.Errorf("%w: stat store database: %v", ErrBoundary, err)
 	}
 	conn, err := sqlite.OpenConn(dbPath, sqlite.OpenReadWrite)
 	if err != nil {
-		return nil, "", mapSQLError(err)
+		return nil, mapSQLError(err)
 	}
 	after, err := os.Lstat(dbPath)
 	if err != nil {
 		_ = conn.Close()
-		return nil, "", fmt.Errorf("%w: stat store database: %v", ErrBoundary, err)
+		return nil, fmt.Errorf("%w: stat store database: %v", ErrBoundary, err)
 	}
 	if after.Mode()&os.ModeSymlink != 0 || !after.Mode().IsRegular() || !os.SameFile(before, after) {
 		_ = conn.Close()
-		return nil, "", fmt.Errorf("%w: store database changed during open", ErrBoundary)
+		return nil, fmt.Errorf("%w: store database changed during open", ErrBoundary)
 	}
-	return conn, dbPath, nil
+	return conn, nil
 }
 
 // ensureDirPortable validates or creates an absolute directory chain with
 // Lstat checks and mode 0700 for directories it creates.
-func ensureDirPortable(path string) error {
+func ensureDirPortable(path string, create bool) error {
 	if !filepath.IsAbs(path) {
 		return fmt.Errorf("%w: base directory is not absolute", ErrInvalidPath)
 	}
@@ -75,6 +76,9 @@ func ensureDirPortable(path string) error {
 		cur = filepath.Join(cur, part)
 		info, err := os.Lstat(cur)
 		if errors.Is(err, os.ErrNotExist) {
+			if !create {
+				return errStoreMissing
+			}
 			if merr := os.Mkdir(cur, 0o700); merr != nil && !errors.Is(merr, os.ErrExist) {
 				return &os.PathError{Op: "mkdir", Path: cur, Err: merr}
 			}
@@ -100,9 +104,12 @@ const O_NOFOLLOW = 0
 
 // prepareFilePortable validates or creates the database file without
 // following a final symlink.
-func prepareFilePortable(path string) error {
+func prepareFilePortable(path string, create bool) error {
 	info, err := os.Lstat(path)
 	if errors.Is(err, os.ErrNotExist) {
+		if !create {
+			return errStoreMissing
+		}
 		createFlags := os.O_RDWR | os.O_CREATE | os.O_EXCL | O_NOFOLLOW
 		f, cerr := os.OpenFile(path, createFlags, 0o600)
 		if cerr != nil {

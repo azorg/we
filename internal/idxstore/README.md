@@ -40,6 +40,7 @@ providers and roots.
 
 - [Constants](#constants)
 - [Variables](#variables)
+- [func WithStatusProbe](#WithStatusProbe)
 - [type DB](#DB)
   - [func (*DB) Begin](#DB.Begin)
   - [func (*DB) Close](#DB.Close)
@@ -111,6 +112,15 @@ var (
 )
 ```
 
+<a name="WithStatusProbe"></a>
+## func [WithStatusProbe](<store.go#L25-L27>)
+
+WithStatusProbe prevents an index status call from creating an absent store.
+
+```go
+func WithStatusProbe(ctx context.Context) context.Context
+```
+
 <a name="DB"></a>
 ## type [DB](<db.go#L47-L74>)
 
@@ -148,7 +158,7 @@ type DB struct {
 ```
 
 <a name="DB.Begin"></a>
-### func (*DB) [Begin](<db.go#L245-L264>)
+### func (*DB) [Begin](<db.go#L270-L289>)
 
 Begin starts an immediate explicit transaction.
 
@@ -157,7 +167,7 @@ func (d *DB) Begin(ctx context.Context) error
 ```
 
 <a name="DB.Close"></a>
-### func (*DB) [Close](<db.go#L490-L507>)
+### func (*DB) [Close](<db.go#L515-L532>)
 
 Close rolls back an active transaction and closes the connection; further
 calls return an error.
@@ -167,7 +177,7 @@ func (d *DB) Close() error
 ```
 
 <a name="DB.Commit"></a>
-### func (*DB) [Commit](<db.go#L269-L307>)
+### func (*DB) [Commit](<db.go#L294-L332>)
 
 Commit validates the quota and commits the active transaction. A quota or
 context failure rolls the transaction back so the previous committed state
@@ -178,7 +188,7 @@ func (d *DB) Commit(ctx context.Context) error
 ```
 
 <a name="DB.Exec"></a>
-### func (*DB) [Exec](<db.go#L114-L159>)
+### func (*DB) [Exec](<db.go#L139-L184>)
 
 Exec runs one non-row statement with positional parameters. Outside an
 explicit transaction the statement runs in an implicit transaction so the
@@ -189,7 +199,7 @@ func (d *DB) Exec(ctx context.Context, query string, args []any) (int64, int64, 
 ```
 
 <a name="DB.Query"></a>
-### func (*DB) [Query](<db.go#L164-L220>)
+### func (*DB) [Query](<db.go#L189-L245>)
 
 Query runs one row-returning statement and returns up to maxRows rows as
 column-name/value maps. Outside an explicit transaction the statement runs
@@ -200,7 +210,7 @@ func (d *DB) Query(ctx context.Context, query string, args []any, maxRows int) (
 ```
 
 <a name="DB.Rollback"></a>
-### func (*DB) [Rollback](<db.go#L325-L343>)
+### func (*DB) [Rollback](<db.go#L350-L368>)
 
 Rollback rolls back the active transaction regardless of context
 cancellation so a failed publication can always release its locks.
@@ -210,7 +220,7 @@ func (d *DB) Rollback(ctx context.Context) error
 ```
 
 <a name="DB.SetUserVersion"></a>
-### func (*DB) [SetUserVersion](<db.go#L454-L486>)
+### func (*DB) [SetUserVersion](<db.go#L479-L511>)
 
 SetUserVersion sets PRAGMA user_version to a non-negative 31-bit value.
 
@@ -219,7 +229,7 @@ func (d *DB) SetUserVersion(ctx context.Context, version int64) error
 ```
 
 <a name="DB.UserVersion"></a>
-### func (*DB) [UserVersion](<db.go#L437-L451>)
+### func (*DB) [UserVersion](<db.go#L462-L476>)
 
 UserVersion returns PRAGMA user_version for migrations.
 
@@ -271,9 +281,10 @@ func New(opts Options) (*Store, error)
 ```
 
 <a name="Store.Open"></a>
-### func (*Store) [Open](<store.go#L19-L57>)
+### func (*Store) [Open](<store.go#L31-L57>)
 
 Open opens or creates the private SQLite database of providerID for root.
+A status probe binds the handle without creating a missing store.
 
 ```go
 func (s *Store) Open(ctx context.Context, providerID, root string) (*DB, error)
@@ -291,7 +302,7 @@ func (s *Store) Path(providerID, root string) (string, error)
 ```
 
 <a name="Store.Providers"></a>
-### func (*Store) [Providers](<store.go#L141-L184>)
+### func (*Store) [Providers](<store.go#L165-L208>)
 
 Providers returns the sorted provider identifiers that have a database for
 root.
@@ -301,7 +312,7 @@ func (s *Store) Providers(root string) ([]string, error)
 ```
 
 <a name="Store.Remove"></a>
-### func (*Store) [Remove](<store.go#L109-L137>)
+### func (*Store) [Remove](<store.go#L133-L161>)
 
 Remove deletes the database and its sidecar files for providerID and root
 when present. Symlinks and non-regular entries are reported, never followed.
@@ -311,7 +322,7 @@ func (s *Store) Remove(providerID, root string) error
 ```
 
 <a name="Store.TotalBytes"></a>
-### func (*Store) [TotalBytes](<store.go#L91-L105>)
+### func (*Store) [TotalBytes](<store.go#L115-L129>)
 
 TotalBytes returns the combined size of the database and its sidecar files
 (-journal, -wal, -shm) for providerID and root; missing files count as 0.
