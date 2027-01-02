@@ -186,11 +186,7 @@ func (s *session) clearExtensionSessionScope() {
 
 func (s *session) publishExtensionSessionScope() {
 	if f := s.opts.ExtensionSessionScope; f != nil {
-		id := ""
-		if s.store != nil && s.sess != nil {
-			id = s.effectiveSessionID()
-		}
-		f(id, s.opts.WorkDir, s.history)
+		f(s.effectiveSessionID(), s.opts.WorkDir, s.history)
 	}
 }
 
@@ -206,11 +202,10 @@ func (s *session) handleNewSession() string {
 		s.sess = &sessionpkg.Session{Header: sessionpkg.Header{Cwd: s.opts.WorkDir, Model: s.modelRef}}
 		s.pendingSessionID = sessionpkg.NewID()
 	} else {
-		s.pendingSessionID = ""
+		s.pendingSessionID = sessionpkg.NewID()
 	}
-	id, name := "", ""
+	id, name := s.effectiveSessionID(), ""
 	if s.sess != nil {
-		id = s.effectiveSessionID()
 		name = s.sess.Header.Name
 	}
 	s.publishExtensionSessionScope()

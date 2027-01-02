@@ -174,7 +174,7 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 	}
 	defer restoreLog()
 	host := newExtHost(workDir, trustedProject, extTimeout, uiHost)
-	if !noTools && !sessSel.noSession {
+	if !noTools {
 		host.enableSessionTimers()
 		defer host.watchTimerShutdown(ctx)()
 	}
@@ -802,6 +802,9 @@ func (a tuiApp) Run(ctx context.Context, streams IO, args []string) int {
 		if initialSess == nil {
 			pendingSessionID = session.NewID()
 		}
+	} else {
+		// An ephemeral session still owns a live extension scope; only persistence is disabled.
+		pendingSessionID = session.NewID()
 	}
 	if initialSess != nil {
 		publishSession(initialSess.Header.ID, initialSess.Header.Cwd, initialSess.Messages)

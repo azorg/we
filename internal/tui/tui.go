@@ -446,6 +446,12 @@ func (app) Run(ctx context.Context, opts Options) error {
 		if s.sess != nil {
 			s.setWebTools(s.sess.WebToolsEnabled())
 		}
+	} else {
+		// Ephemeral sessions keep a live extension scope id without persistence.
+		s.pendingSessionID = strings.TrimSpace(opts.NewSessionID)
+		if s.pendingSessionID == "" {
+			s.pendingSessionID = sessionpkg.NewID()
+		}
 	}
 	if opts.Executor != nil && !opts.SkipSetupWizard {
 		if issue := config.MissingSetup(s.cfg, s.agentDir()); issue != nil {
