@@ -1,0 +1,190 @@
+{
+  "api": {
+    "chat_completions_post": true,
+    "chat_request_schema": true,
+    "root_tokenize_post": true,
+    "versioned_tokenize": false
+  },
+  "blocker": "compact_source_roundtrip_failed",
+  "cells": [],
+  "controls": [
+    {
+      "arm": "A",
+      "completion_requests": 2,
+      "expected_value": false,
+      "expected_visibility": true,
+      "input_tokens": 931,
+      "operations": {
+        "read": 1
+      },
+      "output_tokens": 56,
+      "seconds": 3.049,
+      "source_lines": 1,
+      "status": "finished",
+      "tokenize_requests": 2,
+      "tool_bytes": 73,
+      "tool_calls": 1,
+      "tool_errors": 0,
+      "truncations": 0,
+      "usage_parity_confirmed": 2
+    }
+  ],
+  "ended_utc": "2027-01-02T08:03:12.655260+00:00",
+  "freeze_sha256": "a03d62d72d232247c89392e3bec2198644c4687119cdc2a73548b5312323b1f9",
+  "frozen_utc": "2027-01-02T08:02:50.180642+00:00",
+  "historical_v2_sha256": "871e3918cee3a84de27e2e2eb0971bede7893f05d4678d979668c0ad925ef2ae",
+  "index": {
+    "c-argv": {
+      "cold_ms": 57.824,
+      "rows": 104,
+      "sha256": "d9a9708402ac7cd854204b2f68aca37536eb0b00830151398186b49571bb0089",
+      "warm_extract_ms": 46.945
+    },
+    "c-linear": {
+      "cold_ms": 40.751,
+      "rows": 43,
+      "sha256": "91c05b07ad64904d22b0e60c9182626b67b6f51598311e67c07576b089d935c2",
+      "warm_extract_ms": 43.83
+    },
+    "go-menu": {
+      "cold_ms": 58.93,
+      "rows": 107,
+      "sha256": "13a0a52075b0b79e009d27e3393c5672f5ec007c3d5385310f181ebdcbd15189",
+      "warm_extract_ms": 58.283
+    },
+    "go-sourcebox": {
+      "cold_ms": 47.648,
+      "rows": 89,
+      "sha256": "886ed3dd1b1582e3d94b05e29e04c2bf816dbd2c7103a88e4d0f0f6b150f0a08",
+      "warm_extract_ms": 70.046
+    },
+    "lua-fence": {
+      "cold_ms": 48.737,
+      "rows": 61,
+      "sha256": "b6200c05ce58a9820a6f312d25e38bcb5e8e25a5c0b4db91bc2898ca9cf9ed27",
+      "warm_extract_ms": 42.853
+    },
+    "lua-todo": {
+      "cold_ms": 37.445,
+      "rows": 38,
+      "sha256": "b438363fe6464b9d2f61f413b70caa0d67d1b476dcb15eb08995a6b195436628",
+      "warm_extract_ms": 33.172
+    },
+    "rust-casts": {
+      "cold_ms": 44.722,
+      "rows": 106,
+      "sha256": "4aa9e663d1e1fde09b64d7be8c2ae7e0838a1c95b8784300a5bb0a2cfa72b415",
+      "warm_extract_ms": 35.141
+    },
+    "rust-delay": {
+      "cold_ms": 43.154,
+      "rows": 178,
+      "sha256": "e0ccfff66cec18ade3b9dc372489409d923948bf2474bd6c5fe1e80e2b1924e1",
+      "warm_extract_ms": 37.547
+    }
+  },
+  "model": "local-llm",
+  "no_retries": true,
+  "offline_bytes": {
+    "compact_bytes": 442348,
+    "equal_records": true,
+    "oversized_single_records": 0,
+    "pairs": 418,
+    "records": 10509,
+    "untruncated_only": true,
+    "v2_bytes": 932449
+  },
+  "offline_grading_controls": {
+    "negative_controls": 72,
+    "positive_controls": 8
+  },
+  "offline_suites": [
+    "mediator_test.py",
+    "live_test.py",
+    "live_v2_test.py",
+    "compact_test.py"
+  ],
+  "operator": "rs74c/compact",
+  "paired": {
+    "efficiency_evaluated": false,
+    "full_pairs": 0,
+    "minimum_full_pairs": 6
+  },
+  "planned_cells": 16,
+  "revision": "d51a036d5b842aa7926ce07a8b01f8ff1ee8820f",
+  "schedule": [
+    [
+      "go-menu",
+      "AC"
+    ],
+    [
+      "go-sourcebox",
+      "CA"
+    ],
+    [
+      "lua-todo",
+      "AC"
+    ],
+    [
+      "lua-fence",
+      "CA"
+    ],
+    [
+      "c-argv",
+      "AC"
+    ],
+    [
+      "c-linear",
+      "CA"
+    ],
+    [
+      "rust-delay",
+      "AC"
+    ],
+    [
+      "rust-casts",
+      "CA"
+    ]
+  ],
+  "source_reply_presentation": {
+    "changed": [
+      "read",
+      "search"
+    ],
+    "layout": "UTF-8 JSON results: [[path, [[line, text], ...]], ...]",
+    "legend_both_arms": "Read/search results are grouped as [path, [[line, text], ...]]. Line numbers are 1-based. A truncated flag of 1 means more records were omitted.",
+    "unchanged": [
+      "list",
+      "structure",
+      "errors"
+    ]
+  },
+  "stage": "source_visibility_preflight",
+  "started_utc": "2027-01-02T08:03:05.861308+00:00",
+  "state": "blocked",
+  "study": "RS-0074",
+  "summary": {
+    "A": {
+      "attempted": 0,
+      "finished": 0,
+      "planned": 8,
+      "stops": {},
+      "traced_full": 0,
+      "unattempted": 8
+    },
+    "C": {
+      "attempted": 0,
+      "finished": 0,
+      "planned": 8,
+      "stops": {},
+      "traced_full": 0,
+      "unattempted": 8
+    }
+  },
+  "usage_parity": {
+    "completion_requests": 2,
+    "tokenize_requests": 2,
+    "usage_parity_confirmed": 2
+  },
+  "version": "rs0074-compact-v3"
+}

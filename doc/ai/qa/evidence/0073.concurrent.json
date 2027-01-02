@@ -1,0 +1,298 @@
+{
+  "architecture": "x86_64",
+  "blocks": [
+    {
+      "counts": {
+        "clean_exits": 198,
+        "cold_same_key_misses": 4,
+        "cold_same_key_replies": 4,
+        "restart_audits": 34,
+        "restart_hits": 84,
+        "restart_missing": 52,
+        "restart_present_misses": 0,
+        "restart_processes": 34,
+        "restart_replies": 136,
+        "restart_stale_live_misses": 1,
+        "same_size_mtime_replacements": 9,
+        "settle_hits": 81,
+        "settle_missing": 50,
+        "settle_present_misses": 1,
+        "settle_replies": 132,
+        "worker_launches": 198
+      },
+      "final_cache_slots": 4,
+      "final_missing_paths_with_retained_slots": 2,
+      "overlapping_reader_intervals": 119,
+      "scenarios": {
+        "add": {
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 32,
+          "reader_hits": 0,
+          "reader_present_misses": 32,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        },
+        "delete": {
+          "after_new": 3,
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 29,
+          "reader_hits": 0,
+          "reader_present_misses": 0,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        },
+        "rename": {
+          "after_new": 6,
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 26,
+          "reader_hits": 0,
+          "reader_present_misses": 16,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 16
+        },
+        "replace": {
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 32,
+          "reader_hits": 0,
+          "reader_present_misses": 32,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        }
+      }
+    },
+    {
+      "counts": {
+        "clean_exits": 198,
+        "cold_same_key_misses": 4,
+        "cold_same_key_replies": 4,
+        "restart_audits": 34,
+        "restart_hits": 84,
+        "restart_missing": 52,
+        "restart_present_misses": 0,
+        "restart_processes": 34,
+        "restart_replies": 136,
+        "restart_stale_live_misses": 1,
+        "same_size_mtime_replacements": 9,
+        "settle_hits": 81,
+        "settle_missing": 50,
+        "settle_present_misses": 1,
+        "settle_replies": 132,
+        "worker_launches": 198
+      },
+      "final_cache_slots": 4,
+      "final_missing_paths_with_retained_slots": 2,
+      "overlapping_reader_intervals": 118,
+      "scenarios": {
+        "add": {
+          "after_new": 1,
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 31,
+          "reader_hits": 0,
+          "reader_present_misses": 32,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        },
+        "delete": {
+          "after_new": 3,
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 29,
+          "reader_hits": 0,
+          "reader_present_misses": 0,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        },
+        "rename": {
+          "after_new": 6,
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 26,
+          "reader_hits": 0,
+          "reader_present_misses": 16,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 16
+        },
+        "replace": {
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 30,
+          "overlap_old": 2,
+          "reader_hits": 2,
+          "reader_present_misses": 30,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        }
+      }
+    },
+    {
+      "counts": {
+        "clean_exits": 198,
+        "cold_same_key_misses": 4,
+        "cold_same_key_replies": 4,
+        "restart_audits": 34,
+        "restart_hits": 84,
+        "restart_missing": 52,
+        "restart_present_misses": 0,
+        "restart_processes": 34,
+        "restart_replies": 136,
+        "restart_stale_live_misses": 1,
+        "same_size_mtime_replacements": 9,
+        "settle_hits": 81,
+        "settle_missing": 50,
+        "settle_present_misses": 1,
+        "settle_replies": 132,
+        "worker_launches": 198
+      },
+      "final_cache_slots": 4,
+      "final_missing_paths_with_retained_slots": 2,
+      "overlapping_reader_intervals": 115,
+      "scenarios": {
+        "add": {
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 31,
+          "overlap_old": 1,
+          "reader_hits": 0,
+          "reader_present_misses": 31,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        },
+        "delete": {
+          "after_new": 7,
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 25,
+          "reader_hits": 0,
+          "reader_present_misses": 0,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        },
+        "rename": {
+          "after_new": 6,
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 26,
+          "reader_hits": 0,
+          "reader_present_misses": 16,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 16
+        },
+        "replace": {
+          "outdated_live_slots_before_settle": 0,
+          "overlap_new": 32,
+          "reader_hits": 0,
+          "reader_present_misses": 32,
+          "reader_replies": 32,
+          "transitions": 8,
+          "updater_hits": 0,
+          "updater_replies": 8
+        }
+      }
+    }
+  ],
+  "counts": {
+    "clean_exits": 594,
+    "cold_same_key_misses": 12,
+    "cold_same_key_replies": 12,
+    "restart_audits": 102,
+    "restart_hits": 252,
+    "restart_missing": 156,
+    "restart_processes": 102,
+    "restart_replies": 408,
+    "restart_stale_live_misses": 3,
+    "same_size_mtime_replacements": 27,
+    "settle_hits": 243,
+    "settle_missing": 150,
+    "settle_present_misses": 3,
+    "settle_replies": 396,
+    "worker_launches": 594
+  },
+  "go": "go1.27.5",
+  "gopher_lua": "v1.1.2",
+  "lazy_revision": "0a3875fc55b0056ac35aa5c966df16b87a10d267",
+  "limits": [
+    "B was not run; no index host, SQLite, network or LLM used.",
+    "Only a private local cache, exact manifest paths and synthetic Go; no workspace snapshot.",
+    "Overlap is measured on client request intervals, not instrumented server read/write events.",
+    "Clean EOF and exit only; no fsync, crash, power-loss, I/O fault or corruption guarantee."
+  ],
+  "os": "Linux",
+  "protocol": {
+    "blocks": 3,
+    "cycles_per_block": 8,
+    "functions_per_present_file": 64,
+    "oracle": "exact generated function names and inclusive ranges, empty owner",
+    "paths": [
+      "live.go",
+      "side.go",
+      "moved.go",
+      "control.go"
+    ],
+    "readers": 4,
+    "source_edits": "atomic replacement/add, rename, unlink; replacement preserves size and mtime",
+    "updaters": 1
+  },
+  "python": "3.13.5",
+  "revision": "77d6284e40a823a513f8f9f969394a8dfe648328",
+  "scenarios": {
+    "add": {
+      "after_new": 1,
+      "overlap_new": 94,
+      "overlap_old": 1,
+      "reader_present_misses": 95,
+      "reader_replies": 96,
+      "transitions": 24,
+      "updater_replies": 24
+    },
+    "delete": {
+      "after_new": 13,
+      "overlap_new": 83,
+      "reader_replies": 96,
+      "transitions": 24,
+      "updater_replies": 24
+    },
+    "rename": {
+      "after_new": 18,
+      "overlap_new": 78,
+      "reader_present_misses": 48,
+      "reader_replies": 96,
+      "transitions": 24,
+      "updater_replies": 48
+    },
+    "replace": {
+      "overlap_new": 94,
+      "overlap_old": 2,
+      "reader_hits": 2,
+      "reader_present_misses": 94,
+      "reader_replies": 96,
+      "transitions": 24,
+      "updater_replies": 24
+    }
+  },
+  "sha256": {
+    "concurrent_stress.py": "a08fc08ac246bf1e2f2362d4c51200703933e14999ea8544142c51ef2015875e",
+    "go.lua": "859a9dfbb230580e738fe0fb71aeee789c950d718ed00c28efb00bf60f8ba223",
+    "lazy": "be67890c51e56341ac92fee7120417e48d2dd288a507506051b9215654b72833",
+    "lazy.go": "c1a717c84d58d1a077198027f2301d42b286d0049e71d6c554781f68fe420b34",
+    "outline.go": "5a99ba057231c41d149e32322fba653fabe76606e30a67f6d8edf71e09b8ea44"
+  },
+  "status": "complete",
+  "study": "RS-0073 / RS-0075 lazy E concurrency and clean restart",
+  "utc": "2027-01-02T08:04:30+00:00"
+}
